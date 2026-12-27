@@ -1,5 +1,5 @@
 'use strict';
-/* Synthesised game audio, your own sound files (kept in IndexedDB) and event chances. */
+/* Synthesised game audio, your own recordings (kept in IndexedDB) and event chances. */
 const rnd=Math.random.bind(Math),TAU=6.2832;
 const SOUNDS={engine:['Engine',.55,1],road:['Road and tyres',.35,1],skid:['Tyre skid',.5,1],brake:['Braking',.35,1],mud:['Mud driving',.6,1],ambient:['Environment',.3,1],
  collision:['Collision',.8],suspension:['Suspension bump',.5],boost:['Boost',.7],grip:['Grip pad',.6],chicken:['Chicken',.6],child:['Child warning',.6],bridge:['Bridge planks',.5],countdown:['Countdown',.5],finish:['Finish',.7]};
@@ -31,7 +31,7 @@ function init(){if(ac){if(ac.state!=='running')ac.resume();return true}const A=w
  Object.keys(SOUNDS).forEach(id=>{made[id]=RECIPES[id]();if(SOUNDS[id][2]){const g=ac.createGain(),f=ac.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=id==='engine'?900:9000;f.connect(g).connect(master);loops[id]={g,f};startLoop(id)}});
  load();return true}
 function startLoop(id){const L=loops[id];if(!L)return;if(L.src)L.src.stop();L.src=ac.createBufferSource();L.src.buffer=mine[id]||made[id];L.src.loop=true;L.src.connect(L.f);L.src.start()}
-function play(id,force){if(!ac||(!save.sound&&!force))return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mine[id]||made[id];g.gain.value=vol(id);s.connect(g).connect(master);s.start();if(force)s.stop(ac.currentTime+5)}
+function play(id,force,buf){if(!ac||(!save.sound&&!force))return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf||mine[id]||made[id];g.gain.value=vol(id);s.connect(g).connect(master);s.start();if(force)s.stop(ac.currentTime+5)}
 sound=()=>{init()};
 beep=f=>play(f===200?'boost':f===500?'grip':f===900?'chicken':f===700?'child':'bridge');
 addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running')ac.resume()});
@@ -39,11 +39,24 @@ addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running')ac.resume()});
 const open_=new Promise(res=>{try{const r=indexedDB.open('switchback-sounds',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(db=r.result);r.onerror=()=>res()}catch(e){res()}});
 const files=(mode,fn)=>open_.then(()=>new Promise((res,rej)=>{if(!db)return rej();const t=db.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>res(r.result);t.onerror=t.onabort=()=>rej()}));
 const decode=data=>new Promise((res,rej)=>ac.decodeAudioData(data,res,rej));
-function load(){Object.keys(SOUNDS).forEach(id=>files('readonly',s=>s.get(id)).then(v=>v&&decode(v.data.slice(0)).then(b=>{mine[id]=b;startLoop(id)})).catch(()=>{}))}
-async function upload(id,file){if(!file||!init())return;if(file.size>8e6)return msg('That file is over 8 MB. Pick a shorter one.');let data,buf;
- try{data=await file.arrayBuffer();buf=await decode(data.slice(0))}catch(e){return msg('Your browser cannot read that file. Try MP3 or WAV.')}
- mine[id]=buf;startLoop(id);try{await files('readwrite',s=>s.put({name:file.name,data},id));msg('Saved.')}catch(e){msg('It works now, but could not be saved for next time.')}}
-async function remove(id,all){delete mine[id];if(ac)startLoop(id);try{await files('readwrite',s=>s.delete(id))}catch(e){}if(all){const v={...save.vol};delete v[id];save.vol=v;store()}soundMenu()}
+function load(){Object.keys(SOUNDS).forEach(id=>files('readonly',s=>s.get(id)).then(v=>v&&decode(v.data.slice(0)).then(b=>{mine[id]=prepare(id,b);startLoop(id)})).catch(()=>{}))}
+/* cuts silence, makes quiet recordings louder, and smooths the seam of looping sounds */
+function prepare(id,b){const d=b.getChannelData(0),sr=b.sampleRate;let peak=0;for(const v of d)peak=Math.max(peak,Math.abs(v));if(peak<.01)return null;
+ const loud=v=>Math.abs(v)>peak*.06;let a=d.findIndex(loud),z=d.length-1;while(z>a&&!loud(d[z]))z--;a=Math.max(0,a-(sr*.02|0));z=Math.min(d.length,z+(sr*.08|0));
+ const fadeN=SOUNDS[id][2]?Math.min(sr*.08|0,(z-a)/3|0):0,out=ac.createBuffer(1,Math.max(1,z-a-fadeN),sr),o=out.getChannelData(0),k=.85/peak;
+ for(let i=0;i<o.length;i++)o[i]=d[a+i]*k;for(let i=0;i<fadeN;i++){const t=i/fadeN;o[i]=o[i]*t+d[z-fadeN+i]*k*(1-t)}return out}
+/* ---- microphone ---- */
+let rec=null,asking=false;const pending={};
+async function record(id){if(rec||asking||!init())return;if(!navigator.mediaDevices||!window.MediaRecorder)return msg('This browser cannot record. Try Chrome.');
+ asking=true;let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){asking=false;return msg('Microphone blocked. Allow it in your browser\'s site settings, then try again.')}
+ asking=false;const off=()=>stream.getTracks().forEach(t=>t.stop());if(!ui.querySelector('[data-s="record"]'))return off();
+ try{const mr=new MediaRecorder(stream),chunks=[],me_=rec={id,mr};mr.ondataavailable=e=>chunks.push(e.data);
+  mr.onstop=async()=>{off();if(rec===me_)rec=null;if(me_.cancel)return;try{const data=await new Blob(chunks,{type:mr.mimeType}).arrayBuffer(),buf=prepare(id,await decode(data.slice(0)));if(!buf)return msg('I heard only silence. Record again, closer to the mic.');pending[id]={data,buf};msg('Recorded. Tap Play to listen, then Save.')}catch(e){msg('That recording could not be read. Please try again.')}};
+  mr.start();setTimeout(()=>{if(mr.state==='recording')mr.stop()},6000);msg('Recording… tap Stop when done (6 seconds at most).')}catch(e){rec=null;off();msg('Recording could not start.')}}
+function cancelRec(){if(rec){rec.cancel=true;if(rec.mr.state==='recording')rec.mr.stop();rec=null}}
+async function keep(id){const p=pending[id];if(!p)return;delete pending[id];mine[id]=p.buf;startLoop(id);
+ try{await files('readwrite',s=>s.put({data:p.data},id));msg('Saved. Your sound is now used in the game.')}catch(e){msg('Applied, but your phone could not save it for next time.')}}
+async function reset(id){delete pending[id];delete mine[id];if(ac)startLoop(id);try{await files('readwrite',s=>s.delete(id))}catch(e){}const v={...save.vol};delete v[id];save.vol=v;store();msg('Original sound restored.')}
 function msg(t){note=t;soundMenu()}
 /* ---- live mixing ---- */
 let last_={},birds=0;
@@ -61,9 +74,9 @@ function mix(){requestAnimationFrame(mix);if(!ac)return;const on=save.sound&&sta
 requestAnimationFrame(mix);
 /* ---- sound menu ---- */
 const sbtn=(a,id,t)=>`<button data-s="${a}" data-id="${id}">${t}</button>`;
-function soundMenu(){init();const y=ui.scrollTop;show(`<h2>Sound</h2><p>${note||'Upload MP3, WAV or OGG. Short files work best.'}</p>`+Object.entries(SOUNDS).map(([id,[name]])=>`<div class="box"><b>${name}</b> <small>${mine[id]?'your file':'default'}</small>
+function soundMenu(){init();const y=ui.scrollTop;show(`<h2>Sound</h2><p>${note||'Record your own sounds with the microphone.'}</p>`+Object.entries(SOUNDS).map(([id,[name]])=>`<div class="box"><b>${name}</b> <small>${pending[id]?'not saved yet':mine[id]?'your recording':'original'}</small>
  <label>Volume <b id="v-${id}">${Math.round(vol(id)*100)}%</b><input type="range" data-vol="${id}" min="0" max="100" value="${Math.round(vol(id)*100)}"></label>
- <div class="row"><label class="up">Upload<input type="file" data-file="${id}" accept="audio/*,.mp3,.wav,.ogg" hidden></label>${sbtn('play',id,'Play')}${sbtn('reset',id,'Reset')}${mine[id]?sbtn('remove',id,'Remove file'):''}</div></div>`).join('')+btn('settings','Back'));ui.scrollTop=y}
+ <div class="row">${rec&&rec.id===id?sbtn('stop',id,'■ Stop recording'):(pending[id]?sbtn('save',id,'Save')+sbtn('play',id,'Play')+sbtn('record',id,'Record again'):sbtn('record',id,'● Record')+sbtn('play',id,'Play'))+sbtn('reset',id,'Reset')}</div></div>`).join('')+btn('settings','Back'));ui.scrollTop=y}
 /* ---- event chances ---- */
 const NAMES={mud:'Mud (ice on snow)',chickens:'Chickens',child:'Child with candy',bridge:'Bridge',boost:'Speed boost',grip:'Grip protection'},DEFAULTS=Object.fromEntries(Object.entries(EVENTS).map(([k,v])=>[k,v.chance]));
 const applyProb=()=>{for(const k in EVENTS)EVENTS[k].chance=(save.prob||{})[k]??DEFAULTS[k]};applyProb();
@@ -71,8 +84,9 @@ function probSection(){return `<div class="box"><h2>Random event probabilities</
 const mapsBase=maps;maps=()=>{const y=ui.scrollTop;mapsBase();ui.querySelector('.wrap').insertAdjacentHTML('beforeend',probSection());ui.scrollTop=y};
 const settingsBase=settings;settings=()=>{note='';settingsBase();const b=ui.querySelector('[data-a="sound"]');b.textContent='All sound: '+(save.sound?'on':'off');b.insertAdjacentHTML('afterend','<button class="main" data-s="menu">Sound effects</button>')};
 ui.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const{s,id}=b.dataset;
- if(s==='menu')soundMenu();else if(s==='play'){init();play(id,true)}else if(s==='reset')remove(id,true);else if(s==='remove')remove(id);else if(s==='defaults'){save.prob={};store();applyProb();maps()}});
+ if(s==='menu')soundMenu();else if(s==='record'){note='';record(id)}else if(s==='stop'){if(rec)rec.mr.stop()}else if(s==='save')keep(id);else if(s==='reset'){if(!rec)reset(id)}else if(s==='play'){init();play(id,true,pending[id]&&pending[id].buf)}else if(s==='defaults'){save.prob={};store();applyProb();maps()}});
 ui.addEventListener('input',e=>{const d=e.target.dataset;if(d.vol){save.vol={...save.vol,[d.vol]:e.target.value/100};$('#v-'+d.vol).textContent=e.target.value+'%';store()}
  if(d.prob){save.prob={...save.prob,[d.prob]:e.target.value/100};$('#p-'+d.prob).textContent=e.target.value+'%';applyProb();store()}});
-ui.addEventListener('change',e=>{const id=e.target.dataset.file;if(id)upload(id,e.target.files[0])});
-document.head.insertAdjacentHTML('beforeend','<style>.box{border:2px solid #ffffff30;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.row{display:flex;flex-wrap:wrap;gap:6px}.row button,.up{font:700 15px Saira,system-ui;padding:10px 12px;border-radius:10px;border:2px solid #ffffff30}.up{background:var(--mint);color:var(--ink)}</style>');
+/* leaving the menu or the app switches the microphone off */
+ui.addEventListener('click',e=>{if(e.target.closest('[data-a]'))cancelRec()},true);addEventListener('pagehide',cancelRec);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelRec()});
+document.head.insertAdjacentHTML('beforeend','<style>.box{border:2px solid #ffffff30;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.row{display:flex;flex-wrap:wrap;gap:6px}.row button,.unused{font:700 15px Saira,system-ui;padding:10px 12px;border-radius:10px;border:2px solid #ffffff30}</style>');
