@@ -29,3 +29,9 @@ h2{font:italic 800 30px Saira,system-ui}
 #wheel{width:clamp(130px,38vw,170px);aspect-ratio:1;touch-action:none;padding:4px}
 #wheel i{display:block;height:100%;border-radius:50%;border:16px solid #2b2140cc;box-shadow:0 0 0 3px var(--mint);background:linear-gradient(var(--chalk),var(--chalk)) center/100% 12px no-repeat,linear-gradient(var(--coral),var(--coral)) top/14px 22px no-repeat}
 #speed{bottom:auto!important;top:calc(70px + env(safe-area-inset-top))}
+/* controls: everything stays on screen */
+.pad.l{flex-direction:column;bottom:calc(18px + env(safe-area-inset-bottom))}
+.pad.l button{width:clamp(80px,26vw,110px);height:clamp(64px,13vh,100px)}
+.pad.l button[data-k=gas]{height:clamp(90px,18vh,140px)}
+#hud #wheel{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:min(58vw,58vh,250px);height:min(58vw,58vh,250px);padding:6px}
+#wheel i{border-width:clamp(18px,5.5vw,24px);border-color:#2b2140e6;background:radial-gradient(circle,var(--coral) 0 18%,#0000 19%),linear-gradient(var(--chalk),var(--chalk)) center/100% 14px no-repeat,linear-gradient(var(--chalk),var(--chalk)) bottom/14px 50% no-repeat,#2b214055}
