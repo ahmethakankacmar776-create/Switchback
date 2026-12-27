@@ -4,9 +4,14 @@
 const EVENTS={bridge:{chance:.35},mud:{chance:.45},boost:{chance:.5},grip:{chance:.2},chickens:{chance:.25},child:{chance:.08}};
 const EVENT_GAP=30;
 let items=[],tip,tipT=0;
-function planEvents(){items=[];const free=[];for(let i=30;i<pts.length-40;i+=5)free.push(i);
- const rolls=[];Object.keys(EVENTS).forEach(type=>{for(let k=0;k<mult;k++)if(Math.random()<EVENTS[type].chance)rolls.push(type)});
- rolls.sort(()=>Math.random()-.5).forEach(type=>{const open=free.filter(i=>items.every(e=>Math.abs(e.i-i)>=EVENT_GAP));if(open.length)items.push({type,i:open[Math.random()*open.length|0]})});
+/* every successful roll gets its own stretch of road, so none is dropped */
+function planEvents(){items=[];const coop=typeof NET!=='undefined'&&NET.active&&NET.prob,rolls=[];
+ Object.keys(EVENTS).forEach(type=>{const c=coop?coop[type]??EVENTS[type].chance:EVENTS[type].chance;if(type==='bridge'&&map.snow)return;for(let k=0;k<mult;k++)if(Math.random()<c)rolls.push(type)});
+ rolls.sort(()=>Math.random()-.5);
+ const near=(a,b)=>Math.hypot(pts[a].x-pts[b].x,pts[a].z-pts[b].z)<2.5,cross=map.snow?pts.map((p,i)=>i).filter(i=>pts.some((q,j)=>Math.abs(j-i)>20&&near(i,j))):[];
+ const free=[];for(let i=25;i<pts.length-35;i++)if(cross.every(c=>c<i-8||c>i+18))free.push(i);
+ if(!free.length)return;const part_=free.length/Math.max(1,rolls.length);
+ rolls.forEach((type,n)=>items.push({type,i:free[Math.min(free.length-1,(n+Math.random()*Math.max(0,1-16/part_))*part_|0)]}));
  /* bridge: arch the road, lower the ground under it */
  items.filter(e=>e.type==='bridge').forEach(e=>{e.base=pts[e.i+7].y;for(let k=0;k<=14;k++){const a=Math.sin(Math.PI*k/14),p=pts[e.i+k],lift=1.8*a;p.y+=lift;p.sink=a>0.01?lift+3.5*Math.min(1,a*2.5):0}})}
 function at(i,off,h){const p=pts[i].clone().addScaledVector(side(i),off);p.y+=h;return p}

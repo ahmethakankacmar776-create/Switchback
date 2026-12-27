@@ -39,7 +39,7 @@ function update(){if(!NET.active||!NET.room.host)return NET.active&&NET.n&&lost(
  if(state==='done'&&!NET.lost)results()}
 function lost(){if(NET.lost)return;NET.lost=true;state='done';message('The other player left or lost connection.')}
 /* both devices build the same road and events from the same seed */
-function race(h){NET.n=h.race.n;NET.limit=h.limit;NET.goAt=h.race.at+4500;const real=Math.random;let s=h.race.seed;Math.random=()=>(s=(s*16807)%2147483647)/2147483647;
+function race(h){NET.n=h.race.n;NET.limit=h.limit;NET.prob=h.prob;NET.goAt=h.race.at+4500;const real=Math.random;let s=h.race.seed;Math.random=()=>(s=(s*16807)%2147483647)/2147483647;
  try{start(stretch(MAPS.find(m=>m.id===h.map)||MAPS[0],h.len))}finally{Math.random=real}
  NET.ghost=carModel(CARS.find(c=>c.id===peer().car)||CARS[0]).g;NET.ghost.rotation.order='YXZ';
  NET.ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.65}});NET.ghost.position.copy(mesh.position);world.add(NET.ghost)}
@@ -65,7 +65,7 @@ const select=(id,label,list)=>`<label>${label}<select id="${id}">${list.map(([v,
 ui.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
  if(a==='open')coopMenu();
  else if(a==='setup')show(`<h2>Race settings</h2>${select('map','Map',MAPS.map(m=>[m.id,m.name]))}${select('len','Track length',[[1,'Short'],[2,'Medium'],[4,'Long']])}${select('max','Speed limit',[235,200,170,140,110,80].map(v=>[v,v+' KM/H']))}${cbtn('create','Create room','main')}${cbtn('open','Back')}`);
- else if(a==='create'){const cfg={map:$('#map').value,len:+$('#len').value,limit:+$('#max').value};message('Creating room…');create(cfg)}
+ else if(a==='create'){const cfg={map:$('#map').value,len:+$('#len').value,limit:+$('#max').value,prob:Object.fromEntries(Object.entries(EVENTS).map(([k,v])=>[k,v.chance]))};message('Creating room…');create(cfg)}
  else if(a==='joinform')show(`<h2>Join room</h2><input id="code" inputmode="numeric" maxlength="5" placeholder="00000" autocomplete="off"><p id="err"></p>${cbtn('join','Join','main')}${cbtn('open','Back')}`);
  else if(a==='join')join($('#code').value.trim());
  else if(a==='again'){me().again=NET.n+1;send({again:NET.n+1});results()}
