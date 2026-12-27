@@ -28,9 +28,9 @@ const RECIPES={
 /* ---- engine room ---- */
 function init(){if(ac){if(ac.state!=='running')ac.resume();return true}const A=window.AudioContext||window.webkitAudioContext;if(!A)return false;
  ac=new A();audio=ac;master=ac.createDynamicsCompressor();master.connect(ac.destination);
- Object.keys(SOUNDS).forEach(id=>{made[id]=RECIPES[id]();if(SOUNDS[id][2]){const g=ac.createGain(),f=ac.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=id==='engine'?900:9000;f.connect(g).connect(master);loops[id]={g,f};loop(id)}});
+ Object.keys(SOUNDS).forEach(id=>{made[id]=RECIPES[id]();if(SOUNDS[id][2]){const g=ac.createGain(),f=ac.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=id==='engine'?900:9000;f.connect(g).connect(master);loops[id]={g,f};startLoop(id)}});
  load();return true}
-function loop(id){const L=loops[id];if(!L)return;if(L.src)L.src.stop();L.src=ac.createBufferSource();L.src.buffer=mine[id]||made[id];L.src.loop=true;L.src.connect(L.f);L.src.start()}
+function startLoop(id){const L=loops[id];if(!L)return;if(L.src)L.src.stop();L.src=ac.createBufferSource();L.src.buffer=mine[id]||made[id];L.src.loop=true;L.src.connect(L.f);L.src.start()}
 function play(id,force){if(!ac||(!save.sound&&!force))return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mine[id]||made[id];g.gain.value=vol(id);s.connect(g).connect(master);s.start();if(force)s.stop(ac.currentTime+5)}
 sound=()=>{init()};
 beep=f=>play(f===200?'boost':f===500?'grip':f===900?'chicken':f===700?'child':'bridge');
@@ -39,11 +39,11 @@ addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running')ac.resume()});
 const open_=new Promise(res=>{try{const r=indexedDB.open('switchback-sounds',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(db=r.result);r.onerror=()=>res()}catch(e){res()}});
 const files=(mode,fn)=>open_.then(()=>new Promise((res,rej)=>{if(!db)return rej();const t=db.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>res(r.result);t.onerror=t.onabort=()=>rej()}));
 const decode=data=>new Promise((res,rej)=>ac.decodeAudioData(data,res,rej));
-function load(){Object.keys(SOUNDS).forEach(id=>files('readonly',s=>s.get(id)).then(v=>v&&decode(v.data.slice(0)).then(b=>{mine[id]=b;loop(id)})).catch(()=>{}))}
+function load(){Object.keys(SOUNDS).forEach(id=>files('readonly',s=>s.get(id)).then(v=>v&&decode(v.data.slice(0)).then(b=>{mine[id]=b;startLoop(id)})).catch(()=>{}))}
 async function upload(id,file){if(!file||!init())return;if(file.size>8e6)return msg('That file is over 8 MB. Pick a shorter one.');let data,buf;
  try{data=await file.arrayBuffer();buf=await decode(data.slice(0))}catch(e){return msg('Your browser cannot read that file. Try MP3 or WAV.')}
- mine[id]=buf;loop(id);try{await files('readwrite',s=>s.put({name:file.name,data},id));msg('Saved.')}catch(e){msg('It works now, but could not be saved for next time.')}}
-async function remove(id,all){delete mine[id];if(ac)loop(id);try{await files('readwrite',s=>s.delete(id))}catch(e){}if(all){const v={...save.vol};delete v[id];save.vol=v;store()}soundMenu()}
+ mine[id]=buf;startLoop(id);try{await files('readwrite',s=>s.put({name:file.name,data},id));msg('Saved.')}catch(e){msg('It works now, but could not be saved for next time.')}}
+async function remove(id,all){delete mine[id];if(ac)startLoop(id);try{await files('readwrite',s=>s.delete(id))}catch(e){}if(all){const v={...save.vol};delete v[id];save.vol=v;store()}soundMenu()}
 function msg(t){note=t;soundMenu()}
 /* ---- live mixing ---- */
 let last_={},birds=0;
