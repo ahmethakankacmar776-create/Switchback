@@ -1,7 +1,8 @@
 'use strict';
 /* 2-player online CO-OP over Firebase Realtime Database (REST + live stream) */
 const NET={active:false},SV={'.sv':'timestamp'};
-const url=p=>`${FIREBASE_URL}/rooms/${p}.json`,sleep=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>Date.now()+(NET.off||0);
+const DB_URL=(typeof FIREBASE_URL==='string'&&FIREBASE_URL.trim().replace(/\/+$/,''))||'https://switchback-f5cf1-default-rtdb.europe-west1.firebasedatabase.app';
+const url=p=>`${DB_URL}/rooms/${p}.json`,sleep=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>Date.now()+(NET.off||0);
 async function req(method,path,body){const r=await fetch(url(path),{method,body:body&&JSON.stringify(body)});if(!r.ok)throw r.status;return r.json()}
 const other=()=>NET.role==='host'?'guest':'host',me=()=>(NET.room||{})[NET.role]||{},peer=()=>(NET.room||{})[other()];
 const send=data=>req('PATCH',NET.code+'/'+NET.role,data).catch(()=>{});
@@ -59,7 +60,7 @@ const soloPause=pause;pause=function(){if(!NET.active)return soloPause();if(stat
 /* ---------- screens ---------- */
 function message(text){show(`<h2>CO-OP</h2><p>${text}</p>${cbtn('exit','Exit','main')}`)}
 function waiting(){show(`<h2>Room code</h2><h1>${NET.code}</h1><p>Waiting for the second player. The race starts when they join.</p>${cbtn('exit','Cancel')}`)}
-function coopMenu(){state='menu';show(FIREBASE_URL?`<h2>CO-OP</h2><p>Your car: ${car().name}</p>${cbtn('setup','Create room','main')}${cbtn('joinform','Join room')}${cbtn('exit','Back')}`:`<h2>CO-OP is not set up yet</h2><p>Add your Firebase database URL to config.js.</p>${cbtn('exit','Back','main')}`)}
+function coopMenu(){state='menu';show(DB_URL?`<h2>CO-OP</h2><p>Your car: ${car().name}</p>${cbtn('setup','Create room','main')}${cbtn('joinform','Join room')}${cbtn('exit','Back')}`:`<h2>CO-OP is not set up yet</h2><p>Add your Firebase database URL to config.js.</p>${cbtn('exit','Back','main')}`)}
 const select=(id,label,list)=>`<label>${label}<select id="${id}">${list.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`;
 ui.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
  if(a==='open')coopMenu();
