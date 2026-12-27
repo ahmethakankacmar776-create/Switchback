@@ -179,7 +179,7 @@ function place(k,dt=0){const a=pts[S.i],n=pts[Math.min(S.i+2,pts.length-1)],snap
  cam.position.set(S.x-x*d,camY+(tall?4.2:3.4),S.z-z*d);cam.lookAt(S.x+x*9,camY+1.3,S.z+z*9);
  if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
  sky.position.copy(cam.position);sun.position.set(S.x-30,S.y+40,S.z+25);sun.target.position.set(S.x,S.y,S.z)}
-const limit=c=>Math.min(c.top,(save.limit||{})[c.id]||c.top);
+const limit=c=>Math.min(c.top,(typeof NET!=='undefined'&&NET.active&&NET.limit)||(save.limit||{})[c.id]||c.top);
 function step(dt){const c=car(),top=limit(c)/3.6;
  if(S.count>-.8){S.count-=dt;$('#count').textContent=S.count>0?Math.ceil(S.count):S.count>-.8?'GO!':''}
  if(S.count<=0){
@@ -221,7 +221,8 @@ let last=0;
 function loop(now){const dt=Math.min((now-last)/1000||0,.05);last=now;
  if(state==='race')step(dt);
  if(gain){gain.gain.value=save.sound&&state==='race'?.025:0;if(S)osc.frequency.value=45+(S.v*9)%90+S.v}
- if(state==='garage')drawGarage(dt);else R.render(scene,cam);requestAnimationFrame(loop)}
+ if(typeof ghostFrame==='function'&&(state==='race'||state==='done'))ghostFrame(dt);
+ if(state==='garage')drawGarage(dt);else if(state==='home')drawLobby(dt);else R.render(scene,cam);requestAnimationFrame(loop)}
 
 /* ---------- menus ---------- */
 function show(html,over,cls){hud.hidden=!over;ui.hidden=false;ui.className=cls||(over?'over':'');ui.innerHTML='<div class="wrap">'+html+'</div>';ui.scrollTop=0}

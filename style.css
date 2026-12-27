@@ -40,3 +40,9 @@ h2{font:italic 800 30px Saira,system-ui}
 #ui.garage .wrap{gap:8px}
 input[type=range]{width:100%;height:36px;accent-color:var(--mint);touch-action:pan-y}
 @media (orientation:landscape){#ui.garage{top:0;left:54%;border-radius:0}}
+#ui.home{background:linear-gradient(#0000 40%,#151129f2 62%);display:flex;flex-direction:column;text-align:center}
+#ui.home .wrap{margin:auto auto 0;width:100%}
+label{display:flex;flex-direction:column;gap:4px;text-align:left}
+input,select{font:700 20px Saira,system-ui;padding:12px;border-radius:10px;border:2px solid var(--mint);background:var(--ink);color:var(--chalk);width:100%}
+#code{text-align:center;font-size:36px;letter-spacing:10px;user-select:text;-webkit-user-select:text}
+#peer{top:calc(104px + env(safe-area-inset-top));width:100%;text-align:center;font-weight:700;text-shadow:0 2px 4px #000;pointer-events:none}
