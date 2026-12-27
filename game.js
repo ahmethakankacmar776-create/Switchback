@@ -39,7 +39,7 @@ let mult=1,world,pts=[],map,mesh,body,wheels,dust,skid,skidN=0,dustN=0,lastSkid=
 const curve=m=>new THREE.CatmullRomCurve3(m.x.map((x,i)=>new V(x,m.y[i],i*m.step)),false,'centripetal');
 const side=i=>{const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)];return new V(b.z-a.z,0,a.x-b.x).normalize()};
 function ribbon(o1,o2,d1,d2,color,tex,stripe){const p=[],uv=[],col=[],ix=[],A=new THREE.Color(color),B=new THREE.Color(0xfff1dc);
- pts.forEach((c,i)=>{const s=side(i);p.push(c.x+s.x*o1,c.y+d1,c.z+s.z*o1,c.x+s.x*o2,c.y+d2,c.z+s.z*o2);uv.push(0,i*.25,1,i*.25);
+ pts.forEach((c,i)=>{const s=side(i);p.push(c.x+s.x*o1,c.y+d1-(tex===sandTex&&c.sink||0),c.z+s.z*o1,c.x+s.x*o2,c.y+d2-(tex===sandTex&&c.sink||0),c.z+s.z*o2);uv.push(0,i*.25,1,i*.25);
   const t=stripe&&i%2?B:A;col.push(t.r,t.g,t.b,t.r,t.g,t.b);if(i){const k=i*2;ix.push(k-2,k-1,k,k-1,k+1,k)}});
  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(ix);
  if(stripe)g=g.toNonIndexed();g.computeVertexNormals();
@@ -52,14 +52,14 @@ function arch(i,c){const g=new THREE.Group(),w=map.w+1;box(1,7,1,c,-w,3.5,0,g);b
 function build(m){
  if(world){scene.remove(world);world.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
  map=m;world=new THREE.Group();scene.add(world);
- const cv=curve(m);pts=cv.getSpacedPoints(Math.ceil(cv.getLength()/3));const w=m.w;
+ const cv=curve(m);pts=cv.getSpacedPoints(Math.ceil(cv.getLength()/3));const w=m.w;planEvents();
  ribbon(-w,w,0,0,0xffffff,roadTex);
  [-1,1].forEach(s=>{ribbon(s*(w-.1),s*(w+1),.04,.08,0xd9433f,null,true);ribbon(s*(w+1),s*(w+9),0,-.5,0x7fd14c,sandTex);ribbon(s*(w+9),s*(w+55),-.5,-15,0x5fae4c,sandTex)});
  arch(4,0x3ee0c5);arch(pts.length-6,0xff7a59);makeCar();
  const buf=n=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).fill(-999),3));return g};
  dust=new THREE.Points(buf(160),new THREE.PointsMaterial({map:puff,color:0xf3c9a0,size:2.2,transparent:true,opacity:.55,depthWrite:false}));
  skid=new THREE.Mesh(buf(3600),new THREE.MeshBasicMaterial({color:0x1d1014,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));
- decorate();dust.frustumCulled=skid.frustumCulled=false;world.add(dust,skid);skidN=dustN=0;lastSkid=null}
+ decorate();buildEvents();dust.frustumCulled=skid.frustumCulled=false;world.add(dust,skid);skidN=dustN=0;lastSkid=null}
 const ico=(r,d=1)=>new THREE.IcosahedronGeometry(r,d),cone=(r,h,s=8,v=1)=>new THREE.ConeGeometry(r,h,s,v),cyl=(a,b,h,s=7,v=1)=>new THREE.CylinderGeometry(a,b,h,s,v);
 function carModel(c){const paint={roughness:.28,metalness:.4,flatShading:false},g=new THREE.Group(),b=new THREE.Group(),wh=[],W=c.w,has=n=>c.x.includes(n);g.add(b);
  const side3=(pr,width,col,o)=>{const s=new THREE.Shape(pr.map(p=>new THREE.Vector2(p[0],p[1]))),e=new THREE.ExtrudeGeometry(s,{depth:width,bevelThickness:.12,bevelSize:.1,bevelSegments:3});e.translate(0,0,-width/2);e.rotateY(-Math.PI/2);return part(e,col,0,0,0,b,o)};
@@ -113,7 +113,7 @@ function shape(parts){const P=[],C=[];parts.forEach(([geo,col,px=0,py=0,pz=0,rou
 /* instances are grouped along the road so off-screen groups are skipped */
 function scatter(geo,max,gap,spread,lift,shadow){const groups={},o=new THREE.Object3D(),total=max*mult;
  for(let k=0,n=0;k<total*3&&n<total;k++){const i=Math.random()*pts.length|0,d=(Math.random()<.5?-1:1)*(map.w+gap+Math.random()*spread),p=pts[i].clone().addScaledVector(side(i),d),sc=.65+Math.random()*.8;
-  if(pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<map.w+gap-.5))continue;n++;(groups[i/90|0]=groups[i/90|0]||[]).push([p,sc,k])}
+  if(pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<map.w+gap-.5||q.sink&&Math.hypot(q.x-p.x,q.z-p.z)<34))continue;n++;(groups[i/90|0]=groups[i/90|0]||[]).push([p,sc,k])}
  Object.values(groups).forEach(list=>{const g=geo.clone(),im=new THREE.InstancedMesh(g,mat(0xffffff,{vertexColors:true}),list.length),box3=new THREE.Box3();
   list.forEach(([p,sc,k],n)=>{o.position.set(p.x,p.y+lift*sc-.4,p.z);o.scale.set(sc,sc*(.8+hash(k,1,2)*.5),sc);o.rotation.y=k*2.4;o.updateMatrix();im.setMatrixAt(n,o.matrix);box3.expandByPoint(o.position)});
   g.boundingSphere=box3.getBoundingSphere(new THREE.Sphere());g.boundingSphere.radius+=45;im.castShadow=!!shadow;im.receiveShadow=true;world.add(im)});geo.dispose()}
@@ -199,7 +199,7 @@ function step(dt){const c=car(),top=limit(c)/3.6;
   else f=zero(f,(2.5+Math.abs(f)*.08)*dt);
   f-=(pts[Math.min(S.i+1,pts.length-1)].y-pts[S.i].y)/3*7*dt*(Math.abs(f)>1);
   /* tyre grip pulls sideways speed back; low grip means sliding */
-  const nl=l*Math.exp(-(S.drift?3:9)*dt);
+  const nl=l*Math.exp(-(S.slip?2.2:S.drift?(S.gripT?6:3):S.gripT?14:9)*dt);
   f=(f<0?-1:1)*Math.sqrt(f*f+(l*l-nl*nl)*(S.drift?.75:.85));l=nl;
   if(Math.abs(l)>Math.abs(f)*.85){l*=.96;S.r*=.9}
   if(S.off&&f>18)f-=18*dt;
@@ -216,7 +216,7 @@ function step(dt){const c=car(),top=limit(c)/3.6;
   if(j>=pts.length-6)finish()}
  $('#time').textContent=fmt(S.t);$('#dist').textContent=(S.i*.003).toFixed(2)+' / '+((pts.length-6)*.003).toFixed(2)+' km';$('#speed b').textContent=Math.round(S.v*3.6);
  $('#prog').style.backgroundSize=(S.i/(pts.length-6)*100)+'% 100%';
- fx();trail(dt);place(0,dt)}
+ updateEvents(dt);fx();trail(dt);place(0,dt)}
 let last=0;
 function loop(now){const dt=Math.min((now-last)/1000||0,.05);last=now;
  if(state==='race')step(dt);
