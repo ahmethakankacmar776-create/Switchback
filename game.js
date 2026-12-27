@@ -36,7 +36,7 @@ const roadTex=canvasTex(512,(x,n)=>{x.fillStyle='#cfae86';x.fillRect(0,0,n,n);
  [[0,50,'#8f9a5a66'],[462,50,'#8f9a5a66'],[105,70,'#9a735055'],[337,70,'#9a735055'],[128,22,'#6e4f3a55'],[360,22,'#6e4f3a55']].forEach(([u,w,c])=>{x.fillStyle=c;x.fillRect(u,0,w,n)});
  for(let i=0;i<7000;i++){x.fillStyle=['#fff2d955','#6b4a3555','#a9866566','#e8d2ae88'][i%4];const s=1+Math.random()**3*7;x.beginPath();x.arc(Math.random()*n,Math.random()*n,s/2,0,7);x.fill()}}),sandTex=speckle('#e6e2da'),puff=canvasTex(64,x=>{const g=x.createRadialGradient(32,32,2,32,32,30);g.addColorStop(0,'#fff');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,64,64)});
 let mult=1,world,pts=[],map,mesh,body,wheels,dust,skid,skidN=0,dustN=0,lastSkid=null,smoke=[],smokeN=0,smokeT=0,balloons=[];
-const curve=m=>new THREE.CatmullRomCurve3(m.x.map((x,i)=>new V(x,m.y[i],i*m.step)),false,'centripetal');
+const curve=m=>new THREE.CatmullRomCurve3(m.x.map((x,i)=>new V(x,m.y[i],m.z?m.z[i]:i*m.step)),false,'centripetal');
 const side=i=>{const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)];return new V(b.z-a.z,0,a.x-b.x).normalize()};
 function ribbon(o1,o2,d1,d2,color,tex,stripe){const p=[],uv=[],col=[],ix=[],A=new THREE.Color(color),B=new THREE.Color(0xfff1dc);
  pts.forEach((c,i)=>{const s=side(i);p.push(c.x+s.x*o1,c.y+d1-(tex===sandTex&&c.sink||0),c.z+s.z*o1,c.x+s.x*o2,c.y+d2-(tex===sandTex&&c.sink||0),c.z+s.z*o2);uv.push(0,i*.25,1,i*.25);
