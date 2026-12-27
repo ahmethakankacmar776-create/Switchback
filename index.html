@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Switchback Canyon Rally</title>
+<meta name="claude:search" content="A mobile 3D rally time-trial game on winding canyon roads at dusk. Pick a car and a track, steer with touch buttons and beat your best time.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,700;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="c"></canvas>
+<div id="hud" hidden><div id="time">0:00.000</div><div id="prog"></div><button id="pause" aria-label="Pause">II</button><div id="count"></div><div id="speed"><b>0</b> KM/H</div>
+<div class="pad l"><button data-k="brake">Brake</button><button data-k="gas">Gas</button></div>
+<div class="pad r"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div></div>
+<main id="ui"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script><script src="game.js"></script></body></html>
