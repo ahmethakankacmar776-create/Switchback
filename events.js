@@ -54,10 +54,10 @@ function updateEvents(dt){const c=car(),top=limit(c)/3.6,p=pts[S.i],n=side(S.i),
      b.h=Math.max(0,b.h-6*dt);const q=at(b.i,b.off,b.h+(b.go?Math.abs(Math.sin(S.t*14+b.i))*.18:0));b.m.position.copy(q);b.m.rotation.y=Math.atan2(n.x*e.dir,n.z*e.dir);b.m.wings.forEach((w,k)=>w.rotation.z=b.hit?Math.sin(S.t*40)*1.2*(k?1:-1):0);
      if(!b.hit&&b.h<.1&&near(q)<2){b.hit=true;b.go=true;b.h=3;setSpeed(Math.hypot(S.vx,S.vz)-15/3.6);say('Cluck! -15 km/h');beep(900,300,.25)}})
   else if(e.type==='child'){const kid=at(e.i,e.off,0),dx=kid.x-S.x,dz=kid.z-S.z,dist=Math.hypot(dx,dz),v=Math.hypot(S.vx,S.vz);
-     /* waits mid-road; only when the car is nearly there, leaps out of its path. The car's speed is never touched. */
-     if(!e.dodge&&dist<Math.max(9,v*.5)&&dx*S.vx+dz*S.vz>0){e.dodge=true;e.dir=lat>0?-1:1;beep(700,700,.35)}
-     if(e.dodge)e.off=e.dir*Math.min(map.w+4,Math.abs(e.off)+Math.max(14,v)*dt);
-     if(dist<4){e.dodge=true;e.off=e.dir*(map.w+4)}
+     /* walks slowly (2 m/s) out of the road, setting off early; steer at them and they vanish. The car's speed is never touched. */
+     if(!e.walk&&dist<Math.max(30,v*2.5)&&dx*S.vx+dz*S.vz>=0){e.walk=true;e.dir=lat>0?-1:1}
+     if(e.walk)e.off=e.dir*Math.min(map.w+4,Math.abs(e.off)+2*dt);
+     if(dist<Math.max(5,v*.08))e.m.visible=false;
      e.m.position.copy(at(e.i,e.off,0));e.m.rotation.y=Math.atan2(S.x-kid.x,S.z-kid.z)}
   else{e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>map.w+40)f.position.x=-map.w-40});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
  /* boost pushes toward, never past, the selected speed limit */

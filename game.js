@@ -52,10 +52,9 @@ function arch(i,c){const g=new THREE.Group(),w=map.w+1;box(1,7,1,c,-w,3.5,0,g);b
 function build(m){
  if(world){scene.remove(world);world.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
  map=m;world=new THREE.Group();scene.add(world);
- const cv=curve(m);pts=cv.getSpacedPoints(Math.ceil(cv.getLength()/3));const w=m.w;planEvents();
+ const cv=curve(m);pts=cv.getSpacedPoints(Math.ceil(cv.getLength()/3));const w=m.w;planEvents();makeTerrain(!!m.snow);
  ribbon(-w,w,0,0,0xffffff,roadTex);
- [-1,1].forEach(s=>{ribbon(s*(w-.1),s*(w+1),.04,.08,0xd9433f,null,true);ribbon(s*(w+1),s*(w+9),0,-.5,0x7fd14c,sandTex);ribbon(s*(w+9),s*(w+55),-.5,-6,0x5fae4c,sandTex);ribbon(s*(w+55),s*(w+80),-6,-40,0x5fae4c,sandTex)});
- {const low=Math.min(...pts.map(p=>p.y-(p.sink||0))),len=pts.length*3+1600,g=new THREE.Mesh(new THREE.PlaneGeometry(1600,len),mat(m.snow?0xd8e4f4:0x5aa348));g.rotation.x=-Math.PI/2;g.position.set(0,low-7,pts[pts.length>>1].z);world.add(g)}
+ [-1,1].forEach(s=>{ribbon(s*(w-.1),s*(w+1),.04,.08,0xd9433f,null,true);ribbon(s*(w+1),s*(w+9),0,-1,0x7fd14c,sandTex);});
  arch(4,0x3ee0c5);arch(pts.length-6,0xff7a59);makeCar();
  const buf=n=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).fill(-999),3));return g};
  dust=new THREE.Points(buf(160),new THREE.PointsMaterial({map:puff,color:0xf3c9a0,size:2.2,transparent:true,opacity:.55,depthWrite:false}));
@@ -112,9 +111,21 @@ function shape(parts){const P=[],C=[];parts.forEach(([geo,col,px=0,py=0,pz=0,rou
   const c=new THREE.Color(typeof col==='function'?col(y,hash(q(x),q(z),1)):col).multiplyScalar(.9+hash(q(y),q(x),3)*.2);P.push(x+px,y+py,z+pz);C.push(c.r,c.g,c.b)}});
  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(P,3));out.setAttribute('color',new THREE.Float32BufferAttribute(C,3));out.computeVertexNormals();return out}
 /* instances are grouped along the road so off-screen groups are skipped */
-/* height of the visible ground at x,z; r lets wide objects sink to their downhill edge */
-function groundY(x,z,r){const w=map.w;let top=-1e9,low=1e9;for(const q of pts){const d=Math.hypot(q.x-x,q.z-z)+r;low=Math.min(low,q.y);if(d>w+60)continue;
- let h=d<=w+1?0:d<w+9?-.5*(d-w-1)/8:-.5-5.5*Math.min(1,(d-w-9)/46);if(q.sink)h=Math.max(h,-.5)-q.sink;top=Math.max(top,q.y+h)}return top>-1e9?top:low-7}
+/* one continuous ground under the whole track; every object is placed on this same surface */
+let terra;
+const nearestRoad=(x,z)=>{let best=1e18,n=null,s=0,ws=0;for(const q of pts){const d=(q.x-x)**2+(q.z-z)**2,k=1/(d*d+1);s+=q.y*k;ws+=k;if(d<best){best=d;n=q}}return{d:Math.sqrt(best),n,avg:s/ws}};
+function makeTerrain(snow){const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),C=6,x0=Math.min(...xs)-170,z0=Math.min(...zs)-220,nx=Math.ceil((Math.max(...xs)+170-x0)/C)+1,nz=Math.ceil((Math.max(...zs)+260-z0)/C)+1;
+ const H=new Float32Array(nx*nz),P=[],col=[],ix=[],base=new THREE.Color(snow?0xe4ecf7:0x63b04a);
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+i*C,z=z0+j*C,r=nearestRoad(x,z),t=Math.max(0,Math.min(1,(r.d-map.w-16)/24));
+  const y=(r.n.y-(r.n.sink||0))*(1-t)+r.avg*t-1.1,k=j*nx+i,c=base.clone().multiplyScalar(.9+.16*hash(i,j,2));H[k]=y;P.push(x,y,z);col.push(c.r,c.g,c.b);
+  if(i&&j)ix.push(k-nx-1,k-1,k-nx,k-nx,k-1,k)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(ix);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,mat(0xffffff,{vertexColors:true}));m.receiveShadow=true;world.add(m);terra={H,x0,z0,nx,nz,C}}
+function surface(x,z){const r=nearestRoad(x,z),w=map.w;if(r.d<w+9)return r.n.y-(r.n.sink||0)-Math.max(0,r.d-w-1)/8;
+ const{H,x0,z0,nx,nz,C}=terra,u=Math.max(0,Math.min(nx-1.001,(x-x0)/C)),v=Math.max(0,Math.min(nz-1.001,(z-z0)/C)),i=u|0,j=v|0,a=u-i,b=v-j,k=j*nx+i;
+ return a+b<1?H[k]*(1-a-b)+H[k+1]*a+H[k+nx]*b:H[k+nx+1]*(a+b-1)+H[k+nx]*(1-a)+H[k+1]*(1-b)}
+/* wide objects rest on the lowest point under them, so no edge hangs in the air */
+function groundY(x,z,r){return Math.min(surface(x,z),surface(x+r,z),surface(x-r,z),surface(x,z+r),surface(x,z-r))}
 function scatter(geo,max,gap,spread,lift,shadow){geo.computeBoundingBox();const reach=Math.max(geo.boundingBox.max.x,geo.boundingBox.max.z);const groups={},o=new THREE.Object3D(),total=max*mult;
  for(let k=0,n=0;k<total*3&&n<total;k++){const i=Math.random()*pts.length|0,d=(Math.random()<.5?-1:1)*(map.w+gap+Math.random()*spread),p=pts[i].clone().addScaledVector(side(i),d),sc=.65+Math.random()*.8;
   if(pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<map.w+gap-.5||q.sink&&Math.hypot(q.x-p.x,q.z-p.z)<34))continue;n++;(groups[i/90|0]=groups[i/90|0]||[]).push([p,sc,k])}
@@ -153,7 +164,7 @@ function fences(){if(['ridge','drop'].includes(map.id.split(':')[0]))return;cons
  const add=(x,y,z,w,h,d,to)=>{o.position.set(x,y,z);o.rotation.set(0,0,0);if(to)o.lookAt(to);o.scale.set(w,h,d);o.updateMatrix();im.setMatrixAt(n++,o.matrix)};
  for(let i=10;i<pts.length-10;i++){const block=Math.floor(i/30);if(block%3===2)continue;const s=block%2?1:-1,at=j=>pts[j].clone().addScaledVector(side(j),s*(map.w+5)),a=at(i),b=at(i+1);
   if(pts.some(q=>Math.hypot(q.x-a.x,q.z-a.z)<map.w+3))continue;
-  add(a.x,a.y+.4,a.z,.22,1.3,.22);[.45,.9].forEach(h=>add((a.x+b.x)/2,(a.y+b.y)/2+h,(a.z+b.z)/2,.1,.14,a.distanceTo(b),new V(b.x,b.y+h,b.z)))}
+  add(a.x,a.y+.1,a.z,.22,1.3,.22);[.25,.65].forEach(h=>add((a.x+b.x)/2,(a.y+b.y)/2+h,(a.z+b.z)/2,.1,.14,a.distanceTo(b),new V(b.x,b.y+h,b.z)))}
  im.count=n;world.add(im)}
 /* vapor trail: starts at 80 km/h and thickens with speed */
 function trail(dt){const k=Math.max(0,Math.min(1,(S.v*3.6-80)/90)),s=Math.sin(S.h),c=Math.cos(S.h);
