@@ -53,12 +53,14 @@ function updateEvents(dt){const c=car(),top=limit(c)/3.6,p=pts[S.i],n=side(S.i),
   else if(e.type==='chickens')e.birds.forEach(b=>{if(ahead<22||b.go)b.go=true;if(b.go&&Math.abs(b.off)<map.w+9)b.off+=e.dir*(b.hit?14:2.6)*dt;
      b.h=Math.max(0,b.h-6*dt);const q=at(b.i,b.off,b.h+(b.go?Math.abs(Math.sin(S.t*14+b.i))*.18:0));b.m.position.copy(q);b.m.rotation.y=Math.atan2(n.x*e.dir,n.z*e.dir);b.m.wings.forEach((w,k)=>w.rotation.z=b.hit?Math.sin(S.t*40)*1.2*(k?1:-1):0);
      if(!b.hit&&b.h<.1&&near(q)<2){b.hit=true;b.go=true;b.h=3;setSpeed(Math.hypot(S.vx,S.vz)-15/3.6);say('Cluck! -15 km/h');beep(900,300,.25)}})
-  else if(e.type==='child'){const dist=near(pts[e.i]),fast=S.v>30/3.6;
-     /* waits mid-road, then leaps clear, away from the car's side, well before it arrives */
-     if(!e.dodge&&ahead>-3&&dist<Math.max(18,S.v*1.6)){e.dodge=true;e.dir=lat>0?-1:1;if(fast){setSpeed(Math.hypot(S.vx,S.vz)-10/3.6);say('Careful! -10 km/h')}beep(700,700,.35)}
-     if(e.dodge)e.off=e.dir*Math.min(map.w+4,Math.abs(e.off)+Math.max(12,S.v*.5)*dt*(Math.abs(e.off)<map.w+4));
-     if(near(at(e.i,e.off,0))<4){e.dodge=true;e.off=e.dir*(map.w+4)}
-     e.m.position.copy(at(e.i,e.off,e.dodge&&Math.abs(e.off)<map.w+4?Math.sin(Math.PI*Math.abs(e.off)/(map.w+4))*1.2:0));e.m.rotation.y=Math.atan2(S.x-pts[e.i].x,S.z-pts[e.i].z)}
+  else if(e.type==='child'){const kid=at(e.i,e.off,0),dx=kid.x-S.x,dz=kid.z-S.z,dist=Math.hypot(dx,dz),v=Math.hypot(S.vx,S.vz);
+     /* stays mid-road, then walks slowly to one side */
+     if(!e.walk&&ahead>-3&&ahead<14){e.walk=true;e.dir=lat>0?-1:1;say('Child on the road!');beep(700,700,.35)}
+     if(e.walk)e.off=e.dir*Math.min(map.w+4,Math.abs(e.off)+2*dt);
+     /* automatic emergency braking: the car is held short of the child and can never reach them */
+     const along=v>.1?(dx*S.vx+dz*S.vz)/v:0,beside=v>.1?Math.abs(dx*S.vz-dz*S.vx)/v:dist;
+     if(along>0&&beside<3){const safe=Math.sqrt(2*30*Math.max(0,along-4.5));if(v>safe){setSpeed(safe);if(!e.braked){e.braked=true;say('Emergency stop!');beep(700,700,.35)}}}
+     e.m.position.copy(at(e.i,e.off,0));e.m.rotation.y=Math.atan2(S.x-kid.x,S.z-kid.z)}
   else{e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>map.w+40)f.position.x=-map.w-40});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
  /* boost pushes toward, never past, the selected speed limit */
  if(S.boostT){const v=Math.hypot(S.vx,S.vz);if(v<top)setSpeed(Math.min(top,v+18*dt))}
