@@ -45,13 +45,13 @@ function race(h){NET.n=h.race.n;NET.limit=h.limit;NET.prob=h.prob;NET.goAt=h.rac
  NET.ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.65}});NET.ghost.position.copy(mesh.position);world.add(NET.ghost)}
 /* no collision code here: the other car is a ghost */
 function ghostFrame(dt){const p=peer();if(!NET.active||!NET.ghost)return;let el=$('#peer');
- if(!el){el=hud.appendChild(Object.assign(document.createElement('div'),{id:'peer'}))}
- if(!p||p.r!==NET.n){el.textContent='Friend: at the start';return}
+ if(!el){el=hud.appendChild(Object.assign(document.createElement('div'),{id:'peer'}));el.style.cssText='top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:auto;width:auto;text-align:left;white-space:pre;font-size:13px;line-height:1.4'}
+ if(!p||p.r!==NET.n){el.textContent='Friend\nat the start';return}
  const age=Math.min(.35,(performance.now()-NET.rx)/1000),k=1-Math.exp(-10*dt),g=NET.ghost;
  g.position.x+=(p.x+p.vx*age-g.position.x)*k;g.position.y+=(p.y-g.position.y)*k;g.position.z+=(p.z+p.vz*age-g.position.z)*k;
  g.rotation.y+=Math.atan2(Math.sin(p.h-g.rotation.y),Math.cos(p.h-g.rotation.y))*k;
- el.textContent=`Friend: ${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H · ${Math.min(100,Math.round(p.i/(pts.length-6)*100))}%`}
-const soloStep=step;step=function(dt){if(!NET.active)return soloStep(dt);const left=(NET.goAt-now())/1000;S.count=Math.min(S.count,Math.max(left,-1))+(left>0?dt:0);if(left<=0){S.go=true;S.t=-left}soloStep(dt)};
+ el.textContent=`Friend\n${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H · ${Math.min(100,Math.round(p.i/(pts.length-6)*100))}%`}
+const soloStep=step;step=function(dt){if(!NET.active)return soloStep(dt);const left=(NET.goAt-now())/1000;S.count=Math.min(S.count,Math.max(left,-1))+(left>0?dt:0);if(left<=0){S.go=true;S.t=-left}soloStep(dt);if(S.count<=-.8&&$('#count').textContent)$('#count').textContent=''};
 const soloFinish=finish;finish=function(){if(!NET.active)return soloFinish();state='done';send({fin:{n:NET.n,t:S.t},r:NET.n,i:S.i,vx:0,vz:0});me().fin={n:NET.n,t:S.t};results()};
 function results(){const row=(who,p)=>`<p>${who}: <b>${p&&p.fin&&p.fin.n===NET.n?fmt(p.fin.t):'still driving…'}</b></p>`,asked=me().again>NET.n,
  html=`<h2>Race results</h2>${row('You',me())}${row('Friend',peer())}${asked?'<p>Waiting for your friend to tap Again…</p>':''}${cbtn('again','Again','main')}${cbtn('exit','Exit')}`;

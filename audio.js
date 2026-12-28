@@ -47,8 +47,14 @@ function prepare(id,b){const d=b.getChannelData(0),sr=b.sampleRate;let peak=0;fo
  for(let i=0;i<o.length;i++)o[i]=d[a+i]*k;for(let i=0;i<fadeN;i++){const t=i/fadeN;o[i]=o[i]*t+d[z-fadeN+i]*k*(1-t)}return out}
 /* ---- microphone ---- */
 let rec=null,asking=false;const pending={};
+const BLOCKED='Microphone is blocked for this site. Tap the lock next to the address, open Permissions, allow Microphone, then reload.';
+/* opening the sound menu asks for the microphone, so the browser's pop-up appears straight away */
+async function askMic(){const md=navigator.mediaDevices;if(!md||!window.MediaRecorder||asking)return;
+ try{const p=await navigator.permissions.query({name:'microphone'});if(p.state==='granted')return;if(p.state==='denied')return msg(BLOCKED)}catch(e){}
+ asking=true;try{const s=await md.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());asking=false;if(ui.querySelector('[data-s="record"]'))msg('Microphone allowed. Tap Record.')}
+ catch(e){asking=false;if(ui.querySelector('[data-s="record"]'))msg(e.name==='NotAllowedError'?BLOCKED:'No microphone could be opened. Close other apps using it and try again.')}}
 async function record(id){if(rec||asking||!init())return;if(!navigator.mediaDevices||!window.MediaRecorder)return msg('This browser cannot record. Try Chrome.');
- asking=true;let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){asking=false;return msg('Microphone blocked. Allow it in your browser\'s site settings, then try again.')}
+ asking=true;let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){asking=false;return msg(e.name==='NotAllowedError'?BLOCKED:'No microphone could be opened.')}
  asking=false;const off=()=>stream.getTracks().forEach(t=>t.stop());if(!ui.querySelector('[data-s="record"]'))return off();
  try{const mr=new MediaRecorder(stream),chunks=[],me_=rec={id,mr};mr.ondataavailable=e=>chunks.push(e.data);
   mr.onstop=async()=>{off();if(rec===me_)rec=null;if(me_.cancel)return;try{const data=await new Blob(chunks,{type:mr.mimeType}).arrayBuffer(),buf=prepare(id,await decode(data.slice(0)));if(!buf)return msg('I heard only silence. Record again, closer to the mic.');pending[id]={data,buf};msg('Recorded. Tap Play to listen, then Save.')}catch(e){msg('That recording could not be read. Please try again.')}};
@@ -84,7 +90,7 @@ function probSection(){return `<div class="box"><h2>Random event probabilities</
 const mapsBase=maps;maps=()=>{const y=ui.scrollTop;mapsBase();ui.querySelector('.wrap').insertAdjacentHTML('beforeend',probSection());ui.scrollTop=y};
 const settingsBase=settings;settings=()=>{note='';settingsBase();const b=ui.querySelector('[data-a="sound"]');b.textContent='All sound: '+(save.sound?'on':'off');b.insertAdjacentHTML('afterend','<button class="main" data-s="menu">Sound effects</button>')};
 ui.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const{s,id}=b.dataset;
- if(s==='menu')soundMenu();else if(s==='record'){note='';record(id)}else if(s==='stop'){if(rec)rec.mr.stop()}else if(s==='save')keep(id);else if(s==='reset'){if(!rec)reset(id)}else if(s==='play'){init();play(id,true,pending[id]&&pending[id].buf)}else if(s==='defaults'){save.prob={};store();applyProb();maps()}});
+ if(s==='menu'){soundMenu();askMic()}else if(s==='record'){note='';record(id)}else if(s==='stop'){if(rec)rec.mr.stop()}else if(s==='save')keep(id);else if(s==='reset'){if(!rec)reset(id)}else if(s==='play'){init();play(id,true,pending[id]&&pending[id].buf)}else if(s==='defaults'){save.prob={};store();applyProb();maps()}});
 ui.addEventListener('input',e=>{const d=e.target.dataset;if(d.vol){save.vol={...save.vol,[d.vol]:e.target.value/100};$('#v-'+d.vol).textContent=e.target.value+'%';store()}
  if(d.prob){save.prob={...save.prob,[d.prob]:e.target.value/100};$('#p-'+d.prob).textContent=e.target.value+'%';applyProb();store()}});
 /* leaving the menu or the app switches the microphone off */
