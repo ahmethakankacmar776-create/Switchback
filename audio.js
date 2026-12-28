@@ -2,7 +2,7 @@
 /* Synthesised game audio, your own recordings (kept in IndexedDB) and event chances. */
 const rnd=Math.random.bind(Math),TAU=6.2832;
 const SOUNDS={engine:['Engine',.55,1],road:['Road and tyres',.35,1],skid:['Tyre skid',.5,1],brake:['Braking',.35,1],mud:['Mud driving',.6,1],ambient:['Environment',.3,1],
- collision:['Collision',.8],suspension:['Suspension bump',.5],boost:['Boost',.7],grip:['Grip pad',.6],chicken:['Chicken',.6],child:['Child warning',.6],bridge:['Bridge planks',.5],countdown:['Countdown',.5],finish:['Finish',.7]};
+ collision:['Collision',.8],suspension:['Suspension bump',.5],boost:['Boost',.7],grip:['Grip pad',.6],chicken:['Chicken',.6],child:['Pedestrian shout',.6],bridge:['Bridge planks',.5],countdown:['Countdown',.5],finish:['Finish',.7]};
 let ac,master,made={},mine={},loops={},db,note='';
 const vol=id=>(save.vol||{})[id]??SOUNDS[id][1];
 /* ---- default sounds, built once ---- */
@@ -84,7 +84,7 @@ function soundMenu(){init();const y=ui.scrollTop;show(`<h2>Sound</h2><p>${note||
  <label>Volume <b id="v-${id}">${Math.round(vol(id)*100)}%</b><input type="range" data-vol="${id}" min="0" max="100" value="${Math.round(vol(id)*100)}"></label>
  <div class="row">${rec&&rec.id===id?sbtn('stop',id,'■ Stop recording'):(pending[id]?sbtn('save',id,'Save')+sbtn('play',id,'Play')+sbtn('record',id,'Record again'):sbtn('record',id,'● Record')+sbtn('play',id,'Play'))+sbtn('reset',id,'Reset')}</div></div>`).join('')+btn('settings','Back'));ui.scrollTop=y}
 /* ---- event chances ---- */
-const NAMES={mud:'Mud (ice on snow)',chickens:'Chickens',child:'Child with candy',bridge:'Bridge',boost:'Speed boost',grip:'Grip protection'},DEFAULTS=Object.fromEntries(Object.entries(EVENTS).map(([k,v])=>[k,v.chance]));
+const NAMES={mud:'Mud (ice on snow)',chickens:'Chickens',child:'Adult pedestrian',bridge:'Bridge',boost:'Speed boost',grip:'Grip protection'},DEFAULTS=Object.fromEntries(Object.entries(EVENTS).map(([k,v])=>[k,v.chance]));
 const applyProb=()=>{for(const k in EVENTS)EVENTS[k].chance=(save.prob||{})[k]??DEFAULTS[k]};applyProb();
 function probSection(){return `<div class="box"><h2>Random event probabilities</h2><p><small>Chance per Short-length stretch. Long tracks roll four times. No bridges on Frostfork.</small></p>`+Object.keys(NAMES).map(k=>`<label>${NAMES[k]}: <b id="p-${k}">${Math.round(EVENTS[k].chance*100)}%</b><input type="range" data-prob="${k}" min="0" max="100" value="${Math.round(EVENTS[k].chance*100)}"></label>`).join('')+'<button data-s="defaults">Reset defaults</button></div>'}
 const mapsBase=maps;maps=()=>{const y=ui.scrollTop;mapsBase();ui.querySelector('.wrap').insertAdjacentHTML('beforeend',probSection());ui.scrollTop=y};

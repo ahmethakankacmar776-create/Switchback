@@ -19,8 +19,25 @@ function placed(i,off,h){const g=new THREE.Group(),s=side(i);g.position.copy(at(
 const ball=(r,c,x,y,z,g)=>part(new THREE.IcosahedronGeometry(r,1),c,x,y,z,g);
 function chicken(){const g=new THREE.Group();ball(.55,0xffffff,0,.7,0,g);ball(.3,0xffffff,0,1.25,.4,g);box(.1,.2,.25,0xe63946,0,1.6,.4,g);box(.14,.1,.3,0xff9f1c,0,1.22,.75,g);
  [-.2,.2].forEach(x=>box(.08,.4,.08,0xff9f1c,x,.2,0,g));g.wings=[-1,1].map(k=>box(.1,.35,.6,0xf1f1f1,k*.55,.75,0,g));world.add(g);return g}
-function kid(){const g=new THREE.Group();[-.18,.18].forEach(x=>box(.22,.6,.25,0x3557c9,x,.3,0,g));box(.7,.75,.42,0xffc52e,0,.98,0,g);ball(.34,0xf1b98c,0,1.68,0,g);ball(.36,0x6b3f2a,0,1.82,-.08,g);
- [-.11,.11].forEach(x=>box(.07,.07,.05,0x22182b,x,1.7,.32,g));box(.06,.7,.06,0xffffff,.52,1.3,.15,g);ball(.27,0xff4f9a,.52,1.75,.15,g);ball(.14,0x3ee0c5,.52,1.75,.36,g);world.add(g);return g}
+/* adult pedestrian: a jointed figure simulated with Verlet physics (cartoon style, no injuries) */
+const POSE=[[0,1.95],[0,1.6],[0,1.05],[-.42,1.28],[-.5,.92],[.42,1.28],[.5,.92],[-.17,.56],[-.19,.08],[.17,.56],[.19,.08]];
+const BONES=[[0,1,.14,0xd9a066],[1,2,.5,0x2f6f8f],[1,3,.17,0x2f6f8f],[3,4,.13,0xd9a066],[1,5,.17,0x2f6f8f],[5,6,.13,0xd9a066],[2,7,.22,0x39414f],[7,8,.18,0x39414f],[2,9,.22,0x39414f],[9,10,.18,0x39414f]];
+const LINKS=[...BONES.map(b=>[b[0],b[1],1]),[0,2,.25],[3,2,.03],[5,2,.03],[7,9,.08]],STEP=1/60;
+function pedestrian(i){const a=pts[i],s=side(i),p=POSE.map(([x,y])=>({x:a.x+s.x*x,y:a.y+y,z:a.z+s.z*x}));p.forEach(q=>Object.assign(q,{px:q.x,py:q.y,pz:q.z}));
+ const rest=LINKS.map(([m,n])=>Math.hypot(p[m].x-p[n].x,p[m].y-p[n].y,p[m].z-p[n].z));
+ const bones=BONES.map(([m,n,t,c])=>box(t,t*(t>.4?.65:1),1,c,0,0,0,world));
+ const head=ball(.25,0xd9a066,0,0,0,world),hair=ball(.24,0x3b2a22,0,0,0,world);
+ const P={p,rest,bones,head,hair,loose:false,acc:0,wait:0};pose(P);return P}
+function pose(P){BONES.forEach(([m,n],k)=>{const a=P.p[m],b=P.p[n],o=P.bones[k];o.position.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);o.lookAt(b.x,b.y,b.z);o.scale.z=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)+.08});
+ const h=P.p[0];P.head.position.set(h.x,h.y,h.z);P.hair.position.set(h.x,h.y+.1,h.z)}
+/* impulse from the car: faster hits throw further and higher; legs are struck first, so the body tumbles */
+function strike(P,vx,vz){P.loose=true;P.wait=.5;const v=Math.hypot(vx,vz),up=Math.min(11,1.5+v*.16);
+ P.p.forEach((q,k)=>{const low=k>6||k===2,f=low?1.12:.75,r=()=>(Math.random()-.5)*(1+v*.08),h=(vx*f+r())*STEP,w=(vz*f+r())*STEP;q.px=q.x-h;q.pz=q.z-w;q.py=q.y-(up*(low?1.15:.85)+r()*.6)*STEP})}
+function simulate(P,dt){P.wait-=dt;P.acc=Math.min(.1,P.acc+dt);while(P.acc>=STEP){P.acc-=STEP;
+  P.p.forEach(q=>{const x=q.x,y=q.y,z=q.z;q.x+=(x-q.px)*.997;q.y+=(y-q.py)*.997-9.81*STEP*STEP;q.z+=(z-q.pz)*.997;q.px=x;q.py=y;q.pz=z});
+  for(let n=0;n<4;n++)LINKS.forEach(([m,k,stiff],l)=>{const a=P.p[m],b=P.p[k],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,d=Math.hypot(dx,dy,dz)||1,f=(d-P.rest[l])/d*.5*stiff;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f;b.x-=dx*f;b.y-=dy*f;b.z-=dz*f});
+  P.p.forEach(q=>{const floor=surface(q.x,q.z)+.12;if(q.y<floor){const fall=q.y-q.py;q.y=floor;q.py=floor+(fall<-.03?fall*.3:0);q.px=q.x-(q.x-q.px)*.82;q.pz=q.z-(q.z-q.pz)*.82}})}
+ pose(P)}
 function buildEvents(){const w=map.w;
  items.forEach(e=>{const i=e.i,dir=Math.random()<.5?-1:1;
   if(e.type==='mud'){e.len=11;e.a=dir<0?-w:-w*.3;e.b=dir<0?w*.3:w;const P=[],ix=[];
@@ -31,7 +48,7 @@ function buildEvents(){const w=map.w;
    if(boost){box(4,.08,5,0x10294a,0,0,0,g);[-1.5,0,1.5].forEach(z=>[-1,1].forEach(k=>box(2,.1,.45,c,k*.75,.06,z,g,glow).rotation.y=k*.6))}
    else{part(new THREE.CylinderGeometry(2.4,2.4,.1,6),0x17331f,0,0,0,g);part(new THREE.TorusGeometry(2.1,.18,6,6),c,0,.1,0,g,glow).rotation.x=1.571;box(2,.1,.55,c,0,.1,0,g,glow);box(.55,.1,2,c,0,.1,0,g,glow)}}
   else if(e.type==='chickens'){e.dir=dir;e.birds=[0,1,2].map(k=>({m:chicken(),i:i+k,off:-dir*(w+2+k*1.5),h:0}))}
-  else if(e.type==='child'){e.dir=dir;e.off=0;e.m=kid()}
+  else if(e.type==='child'){e.man=pedestrian(e.i)}
   else{const m=i+7;for(let k=0;k<=14;k++){const d=placed(i+k,0,.06);for(let z=-1;z<=1;z++)box(w*2+1.6,.1,.82,(k+z)%2?0xa8713f:0x93602f,0,0,z,d);
      [-1,1].forEach(s=>{box(.3,1.4,.3,0x6b442e,s*(w+.9),.6,0,d);box(.18,.18,3.2,0xb98352,s*(w+.9),1.2,0,d);box(.6,.5,3.2,0x8a5a34,s*(w+.6),-.35,0,d)})}
     [3,7,11].forEach(k=>{const d=placed(i+k,0,0);[-1,1].forEach(s=>box(1.1,6,1.1,0x8c8490,s*w*.8,-3.3,0,d))});
@@ -53,12 +70,12 @@ function updateEvents(dt){const c=car(),top=limit(c)/3.6,p=pts[S.i],n=side(S.i),
   else if(e.type==='chickens')e.birds.forEach(b=>{if(ahead<22||b.go)b.go=true;if(b.go&&Math.abs(b.off)<map.w+9)b.off+=e.dir*(b.hit?14:2.6)*dt;
      b.h=Math.max(0,b.h-6*dt);const q=at(b.i,b.off,b.h+(b.go?Math.abs(Math.sin(S.t*14+b.i))*.18:0));b.m.position.copy(q);b.m.rotation.y=Math.atan2(n.x*e.dir,n.z*e.dir);b.m.wings.forEach((w,k)=>w.rotation.z=b.hit?Math.sin(S.t*40)*1.2*(k?1:-1):0);
      if(!b.hit&&b.h<.1&&near(q)<2){b.hit=true;b.go=true;b.h=3;setSpeed(Math.hypot(S.vx,S.vz)-15/3.6);say('Cluck! -15 km/h');beep(900,300,.25)}})
-  else if(e.type==='child'){const kid=at(e.i,e.off,0),dx=kid.x-S.x,dz=kid.z-S.z,dist=Math.hypot(dx,dz),v=Math.hypot(S.vx,S.vz);
-     /* walks slowly (2 m/s) out of the road, setting off early; steer at them and they vanish. The car's speed is never touched. */
-     if(!e.walk&&dist<Math.max(30,v*2.5)&&dx*S.vx+dz*S.vz>=0){e.walk=true;e.dir=lat>0?-1:1}
-     if(e.walk)e.off=e.dir*Math.min(map.w+4,Math.abs(e.off)+2*dt);
-     if(dist<Math.max(5,v*.08))e.m.visible=false;
-     e.m.position.copy(at(e.i,e.off,0));e.m.rotation.y=Math.atan2(S.x-kid.x,S.z-kid.z)}
+  else if(e.type==='child'){const P=e.man,hip=P.p[2];
+     if(!e.seen&&ahead>0&&ahead<30){e.seen=true;say('Pedestrian ahead!')}
+     /* the car's own speed is never changed: it keeps its momentum */
+     const fx=Math.sin(S.h),fz=Math.cos(S.h),struck=(!P.loose||P.wait<0)&&Math.hypot(S.vx,S.vz)>1&&P.p.some(q=>{const dx=q.x-S.x,dz=q.z-S.z;return Math.abs(dx*fx+dz*fz)<2.4&&Math.abs(dx*fz-dz*fx)<1.25&&q.y-S.y<1.8&&q.y-S.y>-.5});
+     if(struck){strike(P,S.vx,S.vz);play('collision');beep(700,700,.35)}
+     if(P.loose)simulate(P,dt)}
   else{e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>map.w+40)f.position.x=-map.w-40});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
  /* boost pushes toward, never past, the selected speed limit */
  if(S.boostT){const v=Math.hypot(S.vx,S.vz);if(v<top)setSpeed(Math.min(top,v+18*dt))}
