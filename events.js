@@ -31,13 +31,13 @@ function buildEvents(){const w=map.w;
    if(boost){box(4,.08,5,0x10294a,0,0,0,g);[-1.5,0,1.5].forEach(z=>[-1,1].forEach(k=>box(2,.1,.45,c,k*.75,.06,z,g,glow).rotation.y=k*.6))}
    else{part(new THREE.CylinderGeometry(2.4,2.4,.1,6),0x17331f,0,0,0,g);part(new THREE.TorusGeometry(2.1,.18,6,6),c,0,.1,0,g,glow).rotation.x=1.571;box(2,.1,.55,c,0,.1,0,g,glow);box(.55,.1,2,c,0,.1,0,g,glow)}}
   else if(e.type==='chickens'){e.dir=dir;e.birds=[0,1,2].map(k=>({m:chicken(),i:i+k,off:-dir*(w+2+k*1.5),h:0}))}
-  else if(e.type==='child'){e.dir=dir;e.off=dir*(w+2);e.m=kid()}
+  else if(e.type==='child'){e.dir=dir;e.off=0;e.m=kid()}
   else{const m=i+7;for(let k=0;k<=14;k++){const d=placed(i+k,0,.06);for(let z=-1;z<=1;z++)box(w*2+1.6,.1,.82,(k+z)%2?0xa8713f:0x93602f,0,0,z,d);
      [-1,1].forEach(s=>{box(.3,1.4,.3,0x6b442e,s*(w+.9),.6,0,d);box(.18,.18,3.2,0xb98352,s*(w+.9),1.2,0,d);box(.6,.5,3.2,0x8a5a34,s*(w+.6),-.35,0,d)})}
     [3,7,11].forEach(k=>{const d=placed(i+k,0,0);[-1,1].forEach(s=>box(1.1,6,1.1,0x8c8490,s*w*.8,-3.3,0,d))});
     const s=side(m),g=new THREE.Group();g.position.set(pts[m].x,e.base-2.6,pts[m].z);g.rotation.y=Math.atan2(-s.z,s.x);world.add(g);
-    box(130,.1,15,0x2f9fe0,0,0,0,g,{roughness:.15,metalness:.35});e.foam=[];for(let k=0;k<40;k++)e.foam.push(box(1+Math.random()*2,.06,.18,0xdff6ff,(Math.random()-.5)*120,.1,(Math.random()-.5)*13,g));
-    [-1,1].forEach(s=>{for(let k=-8;k<=8;k++)ball(1+Math.random(),0x8d8791,k*7+Math.random()*3,0,s*8,g)})}});
+    box(w*2+90,2,15,0x2f9fe0,0,-1,0,g,{roughness:.15,metalness:.35});e.foam=[];for(let k=0;k<40;k++)e.foam.push(box(.5+Math.random(),.02,.12,0xdff6ff,(Math.random()-.5)*(w*2+80),.02,(Math.random()-.5)*13,g));
+    [-1,1].forEach(s=>{for(let k=-8;k<=8;k++)ball(1+Math.random(),0x8d8791,k*(w+45)/8+Math.random()*3,-.6,s*8,g)})}});
  tip=$('#tip')||hud.appendChild(Object.assign(document.createElement('div'),{id:'tip'}));
  tip.style.cssText='top:120px;width:100%;text-align:center;font:italic 800 24px Saira,system-ui;text-shadow:0 2px 6px #000';tip.textContent='';tipT=0}
 function beep(f,to,dur,type='square',vol=.08){if(!audio||!save.sound)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+dur)}
@@ -53,12 +53,13 @@ function updateEvents(dt){const c=car(),top=limit(c)/3.6,p=pts[S.i],n=side(S.i),
   else if(e.type==='chickens')e.birds.forEach(b=>{if(ahead<22||b.go)b.go=true;if(b.go&&Math.abs(b.off)<map.w+9)b.off+=e.dir*(b.hit?14:2.6)*dt;
      b.h=Math.max(0,b.h-6*dt);const q=at(b.i,b.off,b.h+(b.go?Math.abs(Math.sin(S.t*14+b.i))*.18:0));b.m.position.copy(q);b.m.rotation.y=Math.atan2(n.x*e.dir,n.z*e.dir);b.m.wings.forEach((w,k)=>w.rotation.z=b.hit?Math.sin(S.t*40)*1.2*(k?1:-1):0);
      if(!b.hit&&b.h<.1&&near(q)<2){b.hit=true;b.go=true;b.h=3;setSpeed(Math.hypot(S.vx,S.vz)-15/3.6);say('Cluck! -15 km/h');beep(900,300,.25)}})
-  else if(e.type==='child'){const dist=near(pts[e.i]);if(ahead<30)e.go=true;
-     if(!e.dodge&&ahead>-2&&dist<Math.max(28,S.v*1.5)&&S.v>30/3.6){e.dodge=true;setSpeed(Math.hypot(S.vx,S.vz)-10/3.6);say('Careful! -10 km/h');beep(700,700,.35)}
-     if(e.dodge)e.off+=e.dir*14*dt;else if(e.go&&e.dir*e.off>map.w*.55)e.off-=e.dir*1.3*dt;
-     if(near(at(e.i,e.off,0))<5)e.off=e.dir*(map.w+8);e.off=e.dir*Math.min(e.dir*e.off,map.w+8);
-     e.m.position.copy(at(e.i,e.off,0));e.m.rotation.y=Math.atan2(-pts[e.i].x+S.x,-pts[e.i].z+S.z)}
-  else{e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>60)f.position.x=-60});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
+  else if(e.type==='child'){const dist=near(pts[e.i]),fast=S.v>30/3.6;
+     /* waits mid-road, then leaps clear, away from the car's side, well before it arrives */
+     if(!e.dodge&&ahead>-3&&dist<Math.max(18,S.v*1.6)){e.dodge=true;e.dir=lat>0?-1:1;if(fast){setSpeed(Math.hypot(S.vx,S.vz)-10/3.6);say('Careful! -10 km/h')}beep(700,700,.35)}
+     if(e.dodge)e.off=e.dir*Math.min(map.w+4,Math.abs(e.off)+Math.max(12,S.v*.5)*dt*(Math.abs(e.off)<map.w+4));
+     if(near(at(e.i,e.off,0))<4){e.dodge=true;e.off=e.dir*(map.w+4)}
+     e.m.position.copy(at(e.i,e.off,e.dodge&&Math.abs(e.off)<map.w+4?Math.sin(Math.PI*Math.abs(e.off)/(map.w+4))*1.2:0));e.m.rotation.y=Math.atan2(S.x-pts[e.i].x,S.z-pts[e.i].z)}
+  else{e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>map.w+40)f.position.x=-map.w-40});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
  /* boost pushes toward, never past, the selected speed limit */
  if(S.boostT){const v=Math.hypot(S.vx,S.vz);if(v<top)setSpeed(Math.min(top,v+18*dt))}
  S.v=Math.hypot(S.vx,S.vz)}

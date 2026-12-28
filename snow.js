@@ -23,7 +23,7 @@ const theme=build;build=m=>{const snow=!!m.snow;sky.children.forEach(c=>c.visibl
  flakes=new THREE.Points(g,new THREE.PointsMaterial({map:puff,size:.45,color:0xffffff,transparent:true,depthWrite:false}));flakes.frustumCulled=false;world.add(flakes)}};
 const vapor=trail;trail=dt=>{vapor(dt);if(!flakes)return;const a=flakes.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-4*dt;if(y<-6)y+=30;a.setY(i,y)}a.needsUpdate=true;flakes.position.set(cam.position.x,cam.position.y,cam.position.z)};
 const summer=decorate;decorate=()=>{if(!map.snow)return summer();const w=map.w,white=0xf1f6ff;
- scatter(shape([[cyl(.25,.4,2),0x5a4032,0,1],[cone(2.2,3,9),0x2c5f55,0,3,0,.3],[cone(1.9,1,9),white,0,4,0,.2],[cone(1.6,2.6,9),0x34695c,0,5,0,.2],[cone(1.3,1,9),white,0,5.9,0,.15],[cone(1,2,9),0x3c7565,0,6.7,0,.15],[cone(.6,.9,9),white,0,7.5]]),170,6,32,0,true);
+ scatter(shape([[cyl(.25,.4,2),0x5a4032,0,1],[cone(2.2,3,9),0x2c5f55,0,3],[cone(1.02,1.21,9),white,0,3.93],[cone(1.6,2.6,9),0x34695c,0,5],[cone(.74,1.21,9),white,0,5.73],[cone(1,2.2,9),0x3c7565,0,6.7],[cone(.47,1.05,9),white,0,7.3]]),170,6,32,0,true);
  scatter(shape([[ico(1.3),0x76839a,0,.4,0,.4,.7],[ico(1),white,0,1,0,.25,.45]]),80,3,18,0,true);
  scatter(shape([[ico(1.6),white,0,0,0,.3,.4]]),150,2.5,14,0);
  scatter(shape([[cone(.35,2,5),0x9fe3ff,0,.9],[cone(.25,1.3,5),0xc8f1ff,.5,.6,.2]]),40,2,12,0);

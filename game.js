@@ -39,7 +39,7 @@ let mult=1,world,pts=[],map,mesh,body,wheels,dust,skid,skidN=0,dustN=0,lastSkid=
 const curve=m=>new THREE.CatmullRomCurve3(m.x.map((x,i)=>new V(x,m.y[i],m.z?m.z[i]:i*m.step)),false,'centripetal');
 const side=i=>{const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)];return new V(b.z-a.z,0,a.x-b.x).normalize()};
 function ribbon(o1,o2,d1,d2,color,tex,stripe){const p=[],uv=[],col=[],ix=[],A=new THREE.Color(color),B=new THREE.Color(0xfff1dc);
- pts.forEach((c,i)=>{const s=side(i);p.push(c.x+s.x*o1,c.y+d1-(tex===sandTex&&c.sink||0),c.z+s.z*o1,c.x+s.x*o2,c.y+d2-(tex===sandTex&&c.sink||0),c.z+s.z*o2);uv.push(0,i*.25,1,i*.25);
+ pts.forEach((c,i)=>{const s=side(i);p.push(c.x+s.x*o1,c.y+d1-(tex===sandTex&&c.sink||0),c.z+s.z*o1,c.x+s.x*o2,c.y+(d2<-1&&d2>-20&&c.sink?-.5:d2)-(tex===sandTex&&c.sink||0),c.z+s.z*o2);uv.push(0,i*.25,1,i*.25);
   const t=stripe&&i%2?B:A;col.push(t.r,t.g,t.b,t.r,t.g,t.b);if(i){const k=i*2;ix.push(k-2,k-1,k,k-1,k+1,k)}});
  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(ix);
  if(stripe)g=g.toNonIndexed();g.computeVertexNormals();
@@ -54,7 +54,8 @@ function build(m){
  map=m;world=new THREE.Group();scene.add(world);
  const cv=curve(m);pts=cv.getSpacedPoints(Math.ceil(cv.getLength()/3));const w=m.w;planEvents();
  ribbon(-w,w,0,0,0xffffff,roadTex);
- [-1,1].forEach(s=>{ribbon(s*(w-.1),s*(w+1),.04,.08,0xd9433f,null,true);ribbon(s*(w+1),s*(w+9),0,-.5,0x7fd14c,sandTex);ribbon(s*(w+9),s*(w+55),-.5,-15,0x5fae4c,sandTex)});
+ [-1,1].forEach(s=>{ribbon(s*(w-.1),s*(w+1),.04,.08,0xd9433f,null,true);ribbon(s*(w+1),s*(w+9),0,-.5,0x7fd14c,sandTex);ribbon(s*(w+9),s*(w+55),-.5,-6,0x5fae4c,sandTex);ribbon(s*(w+55),s*(w+80),-6,-40,0x5fae4c,sandTex)});
+ {const low=Math.min(...pts.map(p=>p.y-(p.sink||0))),len=pts.length*3+1600,g=new THREE.Mesh(new THREE.PlaneGeometry(1600,len),mat(m.snow?0xd8e4f4:0x5aa348));g.rotation.x=-Math.PI/2;g.position.set(0,low-7,pts[pts.length>>1].z);world.add(g)}
  arch(4,0x3ee0c5);arch(pts.length-6,0xff7a59);makeCar();
  const buf=n=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).fill(-999),3));return g};
  dust=new THREE.Points(buf(160),new THREE.PointsMaterial({map:puff,color:0xf3c9a0,size:2.2,transparent:true,opacity:.55,depthWrite:false}));
@@ -111,11 +112,14 @@ function shape(parts){const P=[],C=[];parts.forEach(([geo,col,px=0,py=0,pz=0,rou
   const c=new THREE.Color(typeof col==='function'?col(y,hash(q(x),q(z),1)):col).multiplyScalar(.9+hash(q(y),q(x),3)*.2);P.push(x+px,y+py,z+pz);C.push(c.r,c.g,c.b)}});
  const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(P,3));out.setAttribute('color',new THREE.Float32BufferAttribute(C,3));out.computeVertexNormals();return out}
 /* instances are grouped along the road so off-screen groups are skipped */
-function scatter(geo,max,gap,spread,lift,shadow){const groups={},o=new THREE.Object3D(),total=max*mult;
+/* height of the visible ground at x,z; r lets wide objects sink to their downhill edge */
+function groundY(x,z,r){const w=map.w;let top=-1e9,low=1e9;for(const q of pts){const d=Math.hypot(q.x-x,q.z-z)+r;low=Math.min(low,q.y);if(d>w+60)continue;
+ let h=d<=w+1?0:d<w+9?-.5*(d-w-1)/8:-.5-5.5*Math.min(1,(d-w-9)/46);if(q.sink)h=Math.max(h,-.5)-q.sink;top=Math.max(top,q.y+h)}return top>-1e9?top:low-7}
+function scatter(geo,max,gap,spread,lift,shadow){geo.computeBoundingBox();const reach=Math.max(geo.boundingBox.max.x,geo.boundingBox.max.z);const groups={},o=new THREE.Object3D(),total=max*mult;
  for(let k=0,n=0;k<total*3&&n<total;k++){const i=Math.random()*pts.length|0,d=(Math.random()<.5?-1:1)*(map.w+gap+Math.random()*spread),p=pts[i].clone().addScaledVector(side(i),d),sc=.65+Math.random()*.8;
   if(pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<map.w+gap-.5||q.sink&&Math.hypot(q.x-p.x,q.z-p.z)<34))continue;n++;(groups[i/90|0]=groups[i/90|0]||[]).push([p,sc,k])}
  Object.values(groups).forEach(list=>{const g=geo.clone(),im=new THREE.InstancedMesh(g,mat(0xffffff,{vertexColors:true}),list.length),box3=new THREE.Box3();
-  list.forEach(([p,sc,k],n)=>{o.position.set(p.x,p.y+lift*sc-.4,p.z);o.scale.set(sc,sc*(.8+hash(k,1,2)*.5),sc);o.rotation.y=k*2.4;o.updateMatrix();im.setMatrixAt(n,o.matrix);box3.expandByPoint(o.position)});
+  list.forEach(([p,sc,k],n)=>{o.position.set(p.x,groundY(p.x,p.z,reach*sc*.6)+lift*sc-.4,p.z);o.scale.set(sc,sc*(.8+hash(k,1,2)*.5),sc);o.rotation.y=k*2.4;o.updateMatrix();im.setMatrixAt(n,o.matrix);box3.expandByPoint(o.position)});
   g.boundingSphere=box3.getBoundingSphere(new THREE.Sphere());g.boundingSphere.radius+=45;im.castShadow=!!shadow;im.receiveShadow=true;world.add(im)});geo.dispose()}
 function decorate(){const grass=(y,h)=>h<.5?0x5ea843:0x78bd4e,rock=y=>[0x8c7a78,0xa38b7c,0x77707e,0xb29a86][Math.abs(Math.floor(y/2.2))%4];
  scatter(shape([[cyl(.25,.4,2),0x6b442e,0,1],[cone(2,3,9),0x2f7d4f,0,3,0,.3],[cone(1.55,2.6,9),0x388f58,0,4.6,0,.25],[cone(1,2.2,9),0x45a35f,0,6.1,0,.2]]),90,7,30,0,true);
