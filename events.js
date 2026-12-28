@@ -38,6 +38,12 @@ function simulate(P,dt){P.wait-=dt;P.acc=Math.min(.1,P.acc+dt);while(P.acc>=STEP
   for(let n=0;n<4;n++)LINKS.forEach(([m,k,stiff],l)=>{const a=P.p[m],b=P.p[k],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,d=Math.hypot(dx,dy,dz)||1,f=(d-P.rest[l])/d*.5*stiff;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f;b.x-=dx*f;b.y-=dy*f;b.z-=dz*f});
   P.p.forEach(q=>{const floor=surface(q.x,q.z)+.12;if(q.y<floor){const fall=q.y-q.py;q.y=floor;q.py=floor+(fall<-.03?fall*.3:0);q.px=q.x-(q.x-q.px)*.82;q.pz=q.z-(q.z-q.pz)*.82}})}
  pose(P)}
+/* how far from the middle the car may go: narrows into the bridge and widens after it (k = samples from its start) */
+function railAt(k){const t=k<-1?Math.min(1,(-1-k)/7):k>15?Math.min(1,(k-15)/7):0;return map.w-.4+4.4*t}
+function guard(e){const p=pts[S.i],n=side(S.i),k=S.i-e.i+((S.x-p.x)*-n.z+(S.z-p.z)*n.x)/3;if(k<-8||k>22)return;
+ const off=(S.x-p.x)*n.x+(S.z-p.z)*n.z,lim=railAt(k);if(Math.abs(off)<=lim)return;
+ const s=Math.sign(off),push=off-s*lim,into=(S.vx*n.x+S.vz*n.z)*s;S.x-=n.x*push;S.z-=n.z*push;
+ if(into>0){S.vx-=n.x*s*into;S.vz-=n.z*s*into;S.vx*=.98;S.vz*=.98}}
 function buildEvents(){const w=map.w;
  items.forEach(e=>{const i=e.i,dir=Math.random()<.5?-1:1;
   if(e.type==='mud'){e.len=11;e.a=dir<0?-w:-w*.3;e.b=dir<0?w*.3:w;const P=[],ix=[];
@@ -50,7 +56,11 @@ function buildEvents(){const w=map.w;
   else if(e.type==='chickens'){e.dir=dir;e.birds=[0,1,2].map(k=>({m:chicken(),i:i+k,off:-dir*(w+2+k*1.5),h:0}))}
   else if(e.type==='child'){e.man=pedestrian(e.i)}
   else{const m=i+7;for(let k=0;k<=14;k++){const d=placed(i+k,0,.06);for(let z=-1;z<=1;z++)box(w*2+1.6,.1,.82,(k+z)%2?0xa8713f:0x93602f,0,0,z,d);
-     [-1,1].forEach(s=>{box(.3,1.4,.3,0x6b442e,s*(w+.9),.6,0,d);box(.18,.18,3.2,0xb98352,s*(w+.9),1.2,0,d);box(.6,.5,3.2,0x8a5a34,s*(w+.6),-.35,0,d)})}
+    }
+    [-1,1].forEach(s=>{for(let k=-8;k<22;k++){const a=at(i+k,s*(railAt(k)+1.3),0),b=at(i+k+1,s*(railAt(k+1)+1.3),0);
+     box(.3,1.6,.3,0x6b442e,a.x,a.y+.6,a.z,world);
+     [[.55,.16,.3],[1.3,.2,.24],[-.1,.5,.35]].forEach(([h,thick,wide])=>{if(h<0&&(k<0||k>13))return;const r=box(wide,thick,a.distanceTo(b)+.15,h<0?0x8a5a34:0xb98352,(a.x+b.x)/2,(a.y+b.y)/2+h,(a.z+b.z)/2,world);r.lookAt(b.x,b.y+h,b.z)})}
+     const end=at(i+22,s*(railAt(22)+1.3),0);box(.3,1.6,.3,0x6b442e,end.x,end.y+.6,end.z,world)})
     [3,7,11].forEach(k=>{const d=placed(i+k,0,0);[-1,1].forEach(s=>box(1.1,6,1.1,0x8c8490,s*w*.8,-3.3,0,d))});
     const s=side(m),g=new THREE.Group();g.position.set(pts[m].x,e.base-2.6,pts[m].z);g.rotation.y=Math.atan2(-s.z,s.x);world.add(g);
     box(w*2+90,2,15,0x2f9fe0,0,-1,0,g,{roughness:.15,metalness:.35});e.foam=[];for(let k=0;k<40;k++)e.foam.push(box(.5+Math.random(),.02,.12,0xdff6ff,(Math.random()-.5)*(w*2+80),.02,(Math.random()-.5)*13,g));
@@ -76,7 +86,7 @@ function updateEvents(dt){const c=car(),top=limit(c)/3.6,p=pts[S.i],n=side(S.i),
      const fx=Math.sin(S.h),fz=Math.cos(S.h),struck=(!P.loose||P.wait<0)&&Math.hypot(S.vx,S.vz)>1&&P.p.some(q=>{const dx=q.x-S.x,dz=q.z-S.z;return Math.abs(dx*fx+dz*fz)<2.4&&Math.abs(dx*fz-dz*fx)<1.25&&q.y-S.y<1.8&&q.y-S.y>-.5});
      if(struck){strike(P,S.vx,S.vz);play('collision');beep(700,700,.35)}
      if(P.loose)simulate(P,dt)}
-  else{e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>map.w+40)f.position.x=-map.w-40});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
+  else{guard(e);e.foam.forEach(f=>{f.position.x+=5*dt;if(f.position.x>map.w+40)f.position.x=-map.w-40});if(S.i>=e.i&&S.i<=e.i+14&&(e.knock=(e.knock||0)+S.v*dt)>3.5){e.knock=0;beep(130+Math.random()*50,60,.09,'triangle',.18)}}});
  /* boost pushes toward, never past, the selected speed limit */
  if(S.boostT){const v=Math.hypot(S.vx,S.vz);if(v<top)setSpeed(Math.min(top,v+18*dt))}
  S.v=Math.hypot(S.vx,S.vz)}

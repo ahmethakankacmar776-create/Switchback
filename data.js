@@ -8,6 +8,8 @@ const CARS=[
  {id:'bug',name:'Sand Flea',type:'Off-road',color:0xffc52e,top:145,acc:14,turn:2.5,brake:30,w:1.6,r:.72,body:[[-1.4,.7],[1.5,.7],[1.8,.95],[.6,1.15],[-1.4,1.15]],cab:[],x:['cage','lamps','spare']},
  {id:'brute',name:'Brute Pickup',type:'Off-road',color:0x2f6fd6,top:180,acc:12,turn:1.85,brake:32,w:2.1,r:.66,body:[[-2.5,.75],[2.2,.75],[2.3,1.4],[1.1,1.5],[-2.5,1.5]],cab:[[-.5,1.5],[1,1.5],[.55,2.3],[-.5,2.3]],x:['bar','lamps']},
  {id:'arrow',name:'Arrow 68',type:'Classic',color:0xf2efe6,top:210,acc:12,turn:1.75,brake:26,w:1.85,r:.5,body:[[-2,.45],[2.4,.45],[2.5,.8],[1.8,1],[0,1.05],[-1.9,.95]],cab:[[-1.2,1.02],[.1,1.05],[-.4,1.55],[-.9,1.55]],x:['stripe','chrome']}];
+// every car drives the same: choosing one only changes how it looks
+CARS.forEach(c=>Object.assign(c,{top:235,acc:13,turn:2,brake:30}));
 // Add a map: x = sideways bends, y = heights, step = metres between points, w = half road width
 const MAPS=[
  {id:'mesa',cat:'Official',name:'Mesa Warmup',step:60,w:8,x:[0,0,25,40,10,-25,-10,20,0,0],y:[0,0,2,5,4,2,0,3,2,2]},

@@ -143,7 +143,7 @@ function decorate(){const grass=(y,h)=>h<.5?0x5ea843:0x78bd4e,rock=y=>[0x8c7a78,
  scatter(shape([[cyl(5,10,18,13,7),(y,h)=>y>7.5?0x6cae46:rock(y),0,9,0,1.5],[cyl(3,6,9,9,4),rock,7,4,2,1.2],[ico(4.5),0x5fa844,0,18,0,1,.4]]),26,22,20,-2);
  scatter(shape([[ico(17,3),grass,0,0,0,2.2,.55]]),18,34,40,-3);
  /* roadside marker posts and bend signs give a sense of speed */
- for(let i=6;i<pts.length-6;i+=7){const s=side(i);[-1,1].forEach(k=>{const p=pts[i].clone().addScaledVector(s,k*(map.w+1.6));
+ for(let i=6;i<pts.length-6;i+=7){if(pts[i].sink)continue;const s=side(i);[-1,1].forEach(k=>{const p=pts[i].clone().addScaledVector(s,k*(map.w+1.6));
    const m=box(.18,.9,.18,0xfff6e8,p.x,p.y+.4,p.z,world);m.castShadow=false;box(.2,.2,.2,0xe63946,p.x,p.y+.95,p.z,world).castShadow=false});
   const a=side(i-5),b=side(i+5),turn=a.x*b.z-a.z*b.x;if(Math.abs(turn)>.33&&i%2){const p=pts[i].clone().addScaledVector(s,(turn>0?1:-1)*(map.w+3.5)),g=new THREE.Group();
    box(2.2,1,.12,0xffc52e,0,1.5,0,g);[-.6,0,.6].forEach(x=>box(.22,.75,.14,0x22182b,x,1.5,0,g).rotation.z=.6);box(.14,1.2,.1,0x555555,0,.5,0,g);g.position.copy(p);g.rotation.y=Math.atan2(-s.z,s.x);world.add(g)}}
@@ -162,7 +162,7 @@ function clouds(){for(let k=0;k<16;k++){const a=k*2.4,cx=Math.sin(a)*560,cz=Math
 function fences(){if(['ridge','drop'].includes(map.id.split(':')[0]))return;const col=map.id.startsWith('snake')?0xfff6e8:0x9a5b34;
  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat(col),pts.length*3),o=new THREE.Object3D();let n=0;
  const add=(x,y,z,w,h,d,to)=>{o.position.set(x,y,z);o.rotation.set(0,0,0);if(to)o.lookAt(to);o.scale.set(w,h,d);o.updateMatrix();im.setMatrixAt(n++,o.matrix)};
- for(let i=10;i<pts.length-10;i++){const block=Math.floor(i/30);if(block%3===2)continue;const s=block%2?1:-1,at=j=>pts[j].clone().addScaledVector(side(j),s*(map.w+5)),a=at(i),b=at(i+1);
+ for(let i=10;i<pts.length-10;i++){const block=Math.floor(i/30);if(block%3===2||pts[i].sink||pts[i+1].sink)continue;const s=block%2?1:-1,at=j=>pts[j].clone().addScaledVector(side(j),s*(map.w+5)),a=at(i),b=at(i+1);
   if(pts.some(q=>Math.hypot(q.x-a.x,q.z-a.z)<map.w+3))continue;
   add(a.x,a.y+.1,a.z,.22,1.3,.22);[.25,.65].forEach(h=>add((a.x+b.x)/2,(a.y+b.y)/2+h,(a.z+b.z)/2,.1,.14,a.distanceTo(b),new V(b.x,b.y+h,b.z)))}
  im.count=n;world.add(im)}
@@ -194,7 +194,7 @@ function place(k,dt=0){const a=pts[S.i],n=pts[Math.min(S.i+2,pts.length-1)],snap
  cam.position.set(S.x-x*d,camY+(tall?4.2:3.4),S.z-z*d);cam.lookAt(S.x+x*9,camY+1.3,S.z+z*9);
  if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
  sky.position.copy(cam.position);sun.position.set(S.x-30,S.y+40,S.z+25);sun.target.position.set(S.x,S.y,S.z)}
-const limit=c=>Math.min(c.top,(typeof NET!=='undefined'&&NET.active&&NET.limit)||(save.limit||{})[c.id]||c.top);
+const limit=c=>Math.min(c.top,(typeof NET!=='undefined'&&NET.active&&NET.limit)||save.max||c.top);
 function step(dt){const c=car(),top=limit(c)/3.6;
  if(S.count>-.8){S.count-=dt;$('#count').textContent=S.count>0?Math.ceil(S.count):S.count>-.8?'GO!':''}
  if(S.count<=0){
@@ -258,11 +258,11 @@ let view=0;
 function cars(){if(state!=='garage')view=CARS.indexOf(car());state='garage';const c=CARS[view],sel=c.id===save.car,bar=(n,v,max,t)=>`<small>${n}: ${t}<div class="bar"><i style="width:${v/max*100}%"></i></div></small>`;
  if(shown!==c)display(c);
  show(`<div class="tabs">${CARS.map((k,i)=>btn('view:'+i,(k.id===save.car?'✓ ':'')+k.name,i===view?'on':'')).join('')}</div><h2>${c.name}</h2><p>${c.type}. Drag the car to rotate it.</p>
- ${bar('Acceleration',c.acc,15,c.acc+' / 15')}${bar('Max speed',c.top,235,c.top+' KM/H')}${bar('Handling',c.turn,2.5,c.turn+' / 2.5')}
+ <p><small>All cars drive exactly the same. Pick the look you like.</small></p>
  <label>Speed limit: <b id="lim">${limit(c)}</b> KM/H<input id="slider" type="range" min="60" max="${c.top}" step="5" value="${limit(c)}"></label>
  ${btn('car:'+c.id,sel?'Selected':'Select this car',sel?'on':'main')}${btn('maps','Pick a track')}${btn('home','Back')}`,false,'garage');
  $('.tabs .on').scrollIntoView({block:'nearest',inline:'center'});
- $('#slider').oninput=e=>{save.limit=Object.assign({},save.limit,{[c.id]:+e.target.value});$('#lim').textContent=e.target.value;store()}}
+ $('#slider').oninput=e=>{save.max=+e.target.value;$('#lim').textContent=e.target.value;store()}}
 function settings(){show(`<h2>Settings</h2>${btn('sound','Engine sound: '+(save.sound?'on':'off'))}${btn('sens','Steering: '+({0.8:'gentle',1:'normal',1.25:'sharp'})[save.sens])}${btn('wipe','Erase all records')}${btn('home','Back')}`)}
 function pause(){if(state!=='race')return;state='pause';keys={};show(`<h2>Paused</h2>${btn('resume','Resume','main')}${btn('retry','Restart')}${btn('maps','Change track')}${btn('home','Main menu')}`,true)}
 function finish(){state='done';const old=save.best[map.id],rec=!old||S.t<old.t;
