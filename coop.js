@@ -64,7 +64,7 @@ function coopMenu(){state='menu';show(DB_URL?`<h2>CO-OP</h2><p>Your car: ${car()
 const select=(id,label,list)=>`<label>${label}<select id="${id}">${list.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`;
 ui.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
  if(a==='open')coopMenu();
- else if(a==='setup')show(`<h2>Race settings</h2>${select('map','Map',MAPS.map(m=>[m.id,m.name]))}${select('len','Track length',[[1,'Short'],[2,'Medium'],[4,'Long']])}${select('max','Speed limit',[235,200,170,140,110,80].map(v=>[v,v+' KM/H']))}${cbtn('create','Create room','main')}${cbtn('open','Back')}`);
+ else if(a==='setup')show(`<h2>Race settings</h2>${select('map','Map',MAPS.map(m=>[m.id,m.name]))}${select('len','Track length',[[1,'Short'],[2,'Medium'],[4,'Long']])}${select('max','Speed limit',[210,180,150,120,90,60].map(v=>[v,v+' KM/H']))}${cbtn('create','Create room','main')}${cbtn('open','Back')}`);
  else if(a==='create'){const cfg={map:$('#map').value,len:+$('#len').value,limit:+$('#max').value,prob:Object.fromEntries(Object.entries(EVENTS).map(([k,v])=>[k,v.chance]))};message('Creating room…');create(cfg)}
  else if(a==='joinform')show(`<h2>Join room</h2><input id="code" inputmode="numeric" maxlength="5" placeholder="00000" autocomplete="off"><p id="err"></p>${cbtn('join','Join','main')}${cbtn('open','Back')}`);
  else if(a==='join')join($('#code').value.trim());
