@@ -60,7 +60,7 @@ function buildEvents(){const w=map.w;
     [-1,1].forEach(s=>{for(let k=-8;k<22;k++){const a=at(i+k,s*(railAt(k)+1.3),0),b=at(i+k+1,s*(railAt(k+1)+1.3),0);
      box(.3,1.6,.3,0x6b442e,a.x,a.y+.6,a.z,world);
      [[.55,.16,.3],[1.3,.2,.24],[-.1,.5,.35]].forEach(([h,thick,wide])=>{if(h<0&&(k<0||k>13))return;const r=box(wide,thick,a.distanceTo(b)+.15,h<0?0x8a5a34:0xb98352,(a.x+b.x)/2,(a.y+b.y)/2+h,(a.z+b.z)/2,world);r.lookAt(b.x,b.y+h,b.z)})}
-     const end=at(i+22,s*(railAt(22)+1.3),0);box(.3,1.6,.3,0x6b442e,end.x,end.y+.6,end.z,world)})
+     const end=at(i+22,s*(railAt(22)+1.3),0);box(.3,1.6,.3,0x6b442e,end.x,end.y+.6,end.z,world)});
     [3,7,11].forEach(k=>{const d=placed(i+k,0,0);[-1,1].forEach(s=>box(1.1,6,1.1,0x8c8490,s*w*.8,-3.3,0,d))});
     const s=side(m),g=new THREE.Group();g.position.set(pts[m].x,e.base-2.6,pts[m].z);g.rotation.y=Math.atan2(-s.z,s.x);world.add(g);
     box(w*2+90,2,15,0x2f9fe0,0,-1,0,g,{roughness:.15,metalness:.35});e.foam=[];for(let k=0;k<40;k++)e.foam.push(box(.5+Math.random(),.02,.12,0xdff6ff,(Math.random()-.5)*(w*2+80),.02,(Math.random()-.5)*13,g));

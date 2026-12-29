@@ -33,7 +33,7 @@ let sparks,rain,weather='clear',pn=0;const PN=260,vel=new Float32Array(PN*3),lif
 const lines=document.body.appendChild(document.createElement('div'));lines.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 55%,#fff0 0 5deg,#ffffff55 5.3deg,#fff0 5.7deg 11deg);-webkit-mask:radial-gradient(ellipse at 50% 55%,#0000 45%,#000 85%);mask:radial-gradient(ellipse at 50% 55%,#0000 45%,#000 85%)';
 const cloud=(n,make)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3).map((v,i)=>make(i)),3));return g};
 const plainBuild=build;build=m=>{plainBuild(m);
- world.children.forEach(top=>{if(top===mesh)return;top.traverse(o=>{const t=o.material;if(o.isMesh&&t&&t.isMeshStandardMaterial&&!t.transparent){t.onBeforeCompile=grain;t.needsUpdate=true}})});
+ world.children.forEach(top=>{if(top===mesh)return;top.traverse(o=>{const t=o.material;if(o.isMesh&&t&&t.isMeshStandardMaterial&&!t.transparent&&!(t.vertexColors&&!o.isInstancedMesh)){t.onBeforeCompile=grain;t.needsUpdate=true}})});
  sparks=new THREE.Points(cloud(PN,()=>-999),new THREE.PointsMaterial({map:puff,size:.55,vertexColors:true,transparent:true,depthWrite:false}));sparks.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(PN*3),3));
  sparks.frustumCulled=false;world.add(sparks);life.fill(0);
  const roll=Math.random();weather=m.snow?'snow':roll<.22?'rain':roll<.5?'leaves':'clear';rain=null;if(!on_('weather'))return;
